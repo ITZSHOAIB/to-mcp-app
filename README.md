@@ -1,8 +1,325 @@
 # to-mcp-app
 
-Run your existing React components as [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) in Claude and ChatGPT, unchanged, with one config file and a build step.
+Run your existing React components as [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) in Claude and ChatGPT. You don't change the components: you add one config file per component and a build step.
 
-**Status: planning.** There is no package to install yet. The plan is in [docs/prd.md](docs/prd.md), the decisions are in [docs/adr](docs/adr), and the security research behind the network bridge is in [docs/research](docs/research/bridge-auth-security.md).
+> **Status: API draft.** This README describes v1 before it is built, so the API can be reviewed first. Nothing is published yet.
+
+```tsx
+// src/mcp/orders.app.tsx
+import { toMcpApp } from "to-mcp-app";
+import { z } from "zod";
+import { OrdersPage } from "../pages/OrdersPage"; // your component, unchanged
+import { Providers } from "./providers";
+
+export default toMcpApp(OrdersPage, {
+  name: "orders",
+  description: "Show the user's recent orders. They can open an order and refund it.",
+  input: z.object({ status: z.enum(["open", "shipped"]).optional() }),
+  props: (data: { heading: string }) => ({ heading: data.heading }),
+  wrapper: Providers,
+  network: {
+    routes: [
+      { route: "GET /api/orders", query: ["status"] },
+      { route: "GET /api/orders/:id" },
+      { route: "POST /api/orders/:id/refund", write: true },
+    ],
+  },
+});
+```
+
+`OrdersPage` keeps calling `fetch("/api/orders/A-100")` or `axios.get("/api/orders")` the way it always did. In Claude and ChatGPT those calls reach your API through your MCP server, which checks each one against the routes above.
+
+## Why
+
+MCP Apps let an MCP server show interactive UI inside AI hosts. Your components already render there; what's missing is the glue:
+
+- Data arrives as tool results, not as props or from your API.
+- Actions must go through the host as tool calls. Outside network access is blocked.
+- There is no app root: your providers, router and theme are missing.
+
+to-mcp-app is that glue, built on the official [`@modelcontextprotocol/ext-apps`](https://www.npmjs.com/package/@modelcontextprotocol/ext-apps) SDK.
+
+## Install
+
+```sh
+npm install to-mcp-app @modelcontextprotocol/ext-apps @modelcontextprotocol/server zod
+```
+
+Requires Node 22+, React 18.3+ or 19, Vite 6+, and version 2 of the MCP server SDK. ESM only.
+
+## Quick start
+
+Three files: the app config (above), a build config and your server.
+
+### 1. Build
+
+```ts
+// vite.mcp.config.ts
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import { mcpApps } from "to-mcp-app/vite";
+
+export default defineConfig({
+  plugins: [react(), mcpApps({ apps: "src/mcp/*.app.tsx", outDir: "dist/mcp" })],
+});
+```
+
+```sh
+vite build --config vite.mcp.config.ts
+```
+
+Each app becomes one self-contained HTML file, plus a `manifest.json` that tells the server everything about every app. The build reuses your Tailwind, PostCSS and path aliases. It also works as a separate config in apps that don't use Vite, such as Next.js.
+
+### 2. Serve
+
+```ts
+// server.ts
+import { McpServer } from "@modelcontextprotocol/server";
+import { registerApps } from "to-mcp-app/server";
+
+export function createServer() {
+  const server = new McpServer({ name: "shop", version: "1.0.0" });
+
+  registerApps(server, {
+    dir: "dist/mcp",
+    getUserId: (authInfo) => authInfo?.extra?.sub as string | undefined,
+    apps: {
+      orders: {
+        open: async ({ status }, ctx) => {
+          const orders = await db.orders.list(ctx.userId, status);
+          return {
+            text: `${orders.length} orders: ${orders.map((o) => `${o.id} (${o.status})`).join(", ")}`,
+            data: { heading: "Your orders" },
+          };
+        },
+        forward: async (req, ctx) =>
+          ctx.send("https://api.example.com", {
+            headers: { authorization: `Bearer ${await apiTokens.get(ctx.userId)}` },
+          }),
+      },
+    },
+  });
+
+  return server;
+}
+```
+
+Connect `createServer()` to your HTTP transport as usual. The server never imports React or your components.
+
+### 3. Try it
+
+Add your server as a custom connector in Claude, or as a custom MCP server in ChatGPT, and ask for your orders.
+
+## How it fits together
+
+| You write | Becomes |
+|---|---|
+| `toMcpApp(Component, config)` in `*.app.tsx` | One View (HTML) and its manifest entry |
+| `input` and `description` | The **open tool** the model calls to show the View |
+| `open` handler on the server | That tool's result: `text` for the model, `data` for the View |
+| `props(data)` | Your component's props |
+| `actions` | Callback props wired to app-only tools, chat messages or model context |
+| `network.routes` and `forward` | The **bridge**: your component's own `fetch`/XHR calls reach your API |
+
+## App config
+
+`toMcpApp(Component, config)`:
+
+| Field | Required | What it does |
+|---|---|---|
+| `name` | yes | App name, `snake_case`. Also the open tool's name |
+| `description` | yes | Tells the model when to open this View |
+| `input` | no | zod schema of the open tool's arguments |
+| `props` | yes | Turns the open tool's `data` into the component's props |
+| `wrapper` | no | Providers the component needs (store, query client, router, theme, i18n) |
+| `actions` | no | Callback props, see [Actions](#actions) |
+| `network` | no | Bridge routes and direct fetch, see [Network bridge](#network-bridge) |
+| `theme` | no | `false` to skip mapping host theme variables to shadcn/Tailwind variables |
+
+### Wrapper
+
+Your component probably relies on providers set up at your app's root. Declare them once:
+
+```tsx
+// src/mcp/providers.tsx
+export function Providers({ children }: { children: React.ReactNode }) {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <CurrencyProvider code="EUR">{children}</CurrencyProvider>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+```
+
+Use a memory router: links work inside the View, but can't navigate to other pages of your site.
+
+## Actions
+
+An action maps a callback prop of your component to something the host does:
+
+```tsx
+actions: {
+  onAddNote: {
+    tool: { input: z.object({ orderId: z.string(), text: z.string() }) },
+    args: (orderId: string, text: string) => ({ orderId, text }),
+  },
+  onAskAbout: {
+    message: (orderId: string) => `Tell me about order ${orderId}.`,
+    context: (orderId: string) => `The user is looking at order ${orderId} in the orders view.`,
+  },
+  onFilterChange: {
+    context: (status: string) => `The orders view now shows ${status} orders.`,
+  },
+},
+```
+
+| Kind | Host does | Server side |
+|---|---|---|
+| `tool` | Calls an app-only tool named `<app>__<prop>`, for example `orders__onAddNote` | A handler under `actions` (below) |
+| `message` | Posts a chat message as the user. `context`, if given, is sent to the model first so it knows what the View shows | Nothing |
+| `context` | Updates what the model knows about the View, without a message | Nothing |
+
+A `tool` action's handler returns `data`; it is merged into the component's props, so the View updates:
+
+```ts
+orders: {
+  open: /* … */,
+  actions: {
+    onAddNote: async ({ orderId, text }, ctx) => {
+      await db.notes.add(ctx.userId, orderId, text);
+      return { data: { lastNote: text } };
+    },
+  },
+},
+```
+
+Most components fetch their own data and don't need `tool` actions: give them [bridge routes](#network-bridge) instead.
+
+## Network bridge
+
+The bridge lets your component's own network calls work unchanged. It intercepts `fetch` and `XMLHttpRequest` (so axios, React Query, SWR and tRPC queries all work) and sends same-origin requests to an app-only tool, `<app>__fetch`. Your server checks each request against the app's routes and calls your `forward` hook, which makes the real API call.
+
+### Routes
+
+```ts
+network: {
+  routes: [
+    { route: "GET /api/orders", query: ["status"] },
+    { route: "GET /api/orders/:id" },
+    { route: "POST /api/orders/:id/refund", write: true },
+  ],
+},
+```
+
+- **Deny by default.** A request that matches no route fails, the way a network error does (`TypeError: Failed to fetch`).
+- **Read-only by default.** `GET` and `HEAD` are allowed. Any other method needs `write: true` on its route.
+- **Query keys are allowlisted** per route. Unknown or repeated keys are refused.
+- **Params are strict:** letters, digits and `._~-`, up to 200 characters. Encoded slashes, `..`, `%25` and similar are refused before matching.
+- **Paths are case-sensitive** and have no implicit trailing slash.
+
+### `forward`
+
+```ts
+forward: async (req, ctx) => {
+  const token = await apiTokens.get(ctx.userId);
+  return ctx.send("https://api.example.com", { headers: { authorization: `Bearer ${token}` } });
+},
+```
+
+`req` is the request after checks: `method`, `route` (`id` and `params`), `query`, `headers` (allowlisted) and `body`.
+
+`ctx` gives you:
+
+| Field | What it is |
+|---|---|
+| `ctx.send(base, init?)` | Sends the request to `base` plus the route's own path, with its params, query, method and body. `init` adds headers or overrides fields |
+| `ctx.fetch(url, init?)` | `fetch` for anything else. It follows no redirects and refuses to send the MCP access token |
+| `upstream(base, pattern, params, query?)` | Builds an upstream URL from a different path pattern. Params are encoded, so they can't change the path's shape. Import it from `to-mcp-app/server` |
+| `ctx.userId` | From your `getUserId` hook |
+| `ctx.authInfo` | The MCP request's auth info |
+| `ctx.signal` | Aborts when the request times out |
+
+`forward` returns a `Response`. Its status reaches the component unchanged: a 404 from your API is a `Response` with `ok === false`, not a network error.
+
+### Credentials
+
+Your API's credentials stay on your server. to-mcp-app never forwards the MCP access token upstream (the MCP spec forbids it) and stores no tokens. Pick one:
+
+1. **Upstream OAuth per user.** Your server is an OAuth client of your API and keeps tokens by user id. Best for third-party APIs.
+2. **Token exchange (RFC 8693)**, when your identity provider supports it.
+3. **A service credential plus the user id**, only for your own API, which then trusts your MCP server to say who the user is.
+
+`getUserId` must return a real user id from your auth. The token's `clientId` names the AI host (for example Claude), not the user.
+
+### What the bridge won't do
+
+- **Streaming, SSE, WebSockets.** Use [direct fetch](#direct-fetch).
+- **Bodies over the limits** (default 1 MB request, 96 KB response). Raise them, or use direct fetch for files.
+- **Third-party URLs.** Absolute URLs outside your routes fail unless `network.direct` allows their domain.
+
+### Limits and hooks
+
+```ts
+registerApps(server, {
+  // …
+  limits: { requestBytes: 1_000_000, responseBytes: 96_000, timeoutMs: 20_000 },
+  allow: async (req, ctx) => rateLimiter.take(ctx.userId ?? "anonymous"),
+  onLog: (entry) => logger.info(entry),
+});
+```
+
+- `allow` runs before `forward` on every bridged request. Return `false` to refuse it: use it for rate limits and per-route scope checks. There is no built-in rate limiter, because an in-memory one is wrong on more than one server instance.
+- `onLog` receives route id, method, status, latency and a hashed user id. Never bodies, query values, headers or tokens.
+
+## Direct fetch
+
+For public, credential-free endpoints, or data the bridge can't carry (large files, streams), let the View call a domain directly:
+
+```ts
+network: {
+  routes: [/* … */],
+  direct: ["https://cdn.example.com"],
+},
+```
+
+The domain is added to the View's Content Security Policy. Your endpoint must allow the host's sandbox origin through CORS, and that origin must be exact: a wildcard such as `*.claudemcpcontent.com` lets every other app on that domain call you. `registerApps` prints the exact origin for Claude and ChatGPT at startup, and sets a stable origin for Claude so the rule keeps working. Send no cookies; the View can't keep secrets.
+
+## What works
+
+Your component runs as an ordinary React app inside the host, so how complex it is doesn't matter. What it expects from its surroundings does.
+
+| Your component uses | Status |
+|---|---|
+| Nested components, hooks, context, reducers, refs, portals, Suspense, lazy children | Works unchanged |
+| React Query, SWR, axios, tRPC queries (anything over `fetch` or XHR) | Works through the bridge |
+| Tailwind, CSS modules, CSS-in-JS from your build pipeline | Works through the Vite build |
+| Store, query client, i18n or theme providers from your app's root | Declare them in the wrapper |
+| Router hooks (`useNavigate`, `useParams`) | Works with a memory router in the wrapper; links stay inside the View |
+| Your app's auth context ("current user") | Fill it in the wrapper from `data` or a bridged route |
+| `import.meta.env` / `process.env` | Supplied at build time |
+| Relative image and font URLs | Inlined by the build |
+| GraphQL (`POST /graphql`) | Not yet decided; see the open question in the PRD |
+| WebSockets, SSE, subscriptions | Direct fetch only |
+| Next.js Server Components, server actions, `next/image`, `next/link` | Not supported; client components only |
+| `localStorage`, popups, `window.open` | Limited by the host's sandbox |
+
+## Security
+
+The MCP server is the security boundary. App-only tools are hidden from the model in Claude and ChatGPT, but any other MCP client with a valid token can call them, so every bridged request is checked as if it came from arbitrary code acting as the user:
+
+- Routes deny by default, and writes are opt-in per route.
+- Paths are rejected before matching if they could be read two ways.
+- Request and response headers pass allowlists in both directions. `Authorization`, `Cookie`, `X-Forwarded-*`, method-override headers and `Set-Cookie` never pass.
+- The MCP access token never goes upstream.
+- Response bodies reach the View, never the model. The model sees only `HTTP 200 GET /api/orders/:id`.
+
+The research behind these rules, with sources and a threat model, is in [docs/research/bridge-auth-security.md](docs/research/bridge-auth-security.md). The decisions are in [docs/adr](docs/adr).
+
+## Hosts
+
+Verified on Claude (web, desktop, Android, iOS) and ChatGPT. Hosts that implement the MCP Apps standard (VS Code Copilot, Goose, Cursor and others) should work but are not part of the release checks.
 
 ## License
 
