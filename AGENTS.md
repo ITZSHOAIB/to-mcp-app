@@ -10,6 +10,7 @@ to-mcp-app runs existing React components as MCP Apps, unchanged. Use the words 
 
 ## How to build
 
+- Layout: features on top, environment as the file suffix (`.client`, `.server`, `.build`, `.contract`). See ADR 0013; dependency-cruiser enforces it.
 - Lean code: add an option, export or adapter only when a real component in the example apps needs it. The smallest public surface wins.
 - Tests first for logic (props mapping, bridge request and response handling, route matching), then the code.
 - Reach for a maintained library before writing anything complex, and pin 0.x libraries exactly.
@@ -17,7 +18,7 @@ to-mcp-app runs existing React components as MCP Apps, unchanged. Use the words 
 
 ## Security invariants
 
-Each one has a test. A change that weakens one needs a superseding ADR first.
+Each one has a test. A change that weakens one needs a superseding ADR first. These move to `src/bridge/AGENTS.md` once that folder exists.
 
 - The server authorizes every bridged call; app-only visibility is never relied on.
 - Unknown routes are denied; write routes are opt-in.

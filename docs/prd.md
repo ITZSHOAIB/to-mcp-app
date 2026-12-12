@@ -47,6 +47,27 @@ MCP Apps let a server show interactive UI in Claude, ChatGPT and other hosts. Ex
 - Built-in rate limiting (a hook only).
 - In v1, later if needed: a shared bundle across apps, a guideline lint, a Skybridge adapter, streaming, binary and file transfer through the bridge.
 
+## What works
+
+The component is bundled and runs as an ordinary React app in the View, so how complex it is does not matter; what it expects from its surroundings does.
+
+| Component uses | In v1 |
+|---|---|
+| Nested components, custom hooks, context, reducers, refs, portals, Suspense, lazy children | Works unchanged |
+| React Query, SWR, axios, tRPC queries (anything over `fetch` or XHR) | Works through the bridge |
+| Tailwind, CSS modules, CSS-in-JS from the app's own pipeline | Works through the Vite build |
+| Store, query client, i18n or theme providers from higher up the app | Declare them once in the wrapper |
+| Router hooks (`useNavigate`, `useParams`) | Wrapper supplies a memory router; links stay inside the View |
+| The app's auth context ("current user") | Wrapper fills it from a tool result or a bridged route |
+| `import.meta.env` / `process.env` | Supplied at build time |
+| Relative image and font URLs | Inlined by the build |
+| GraphQL (`POST /graphql`) | Open: see the spike questions |
+| WebSockets, SSE, subscriptions | Direct fetch only |
+| Next.js Server Components, server actions, `next/image`, `next/link` | Not supported; client components only |
+| `localStorage`, popups, `window.open` | Limited by the host sandbox |
+
+This table moves to the README at `0.1.0`.
+
 ## Security requirements
 
 The server is the security boundary. Each of these is a test, not a guideline:
@@ -81,7 +102,7 @@ Sources, measurements and the full threat model: [docs/research/bridge-auth-secu
 
 ## Plan
 
-1. **Spike** (throwaway): network bridge plus one data-fetching component on real Claude and ChatGPT. It must answer the open questions below.
+1. **Spike** (throwaway): the network bridge on real Claude and ChatGPT, with a deliberately complex component: nested children, a custom hook, a context provider, React Query fetching through the bridge, and router hooks. It must answer the open questions below.
 2. **README-first API**: write the README as if v1 shipped (`toMcpApp` config, server helper, Vite plugin, bridge routes) and review it as one PR before implementation.
 3. **Epics**: a few domain epics with vertical-slice checklists, derived backwards from the demo sentence.
 4. **Build** slice by slice through the quality gate.
@@ -95,5 +116,6 @@ Sources, measurements and the full threat model: [docs/research/bridge-auth-secu
 4. Is `blob:` allowed for images and media?
 5. Does ChatGPT give the View `structuredContent` from View-initiated calls?
 6. Do View-initiated calls carry the same OAuth identity as model calls?
+7. GraphQL sends reads as `POST /graphql`, which the read-only default blocks, while marking it a write route also allows mutations. Do routes parse the GraphQL operation type, or is GraphQL an opt-in write route with docs? Decided after the spike shows how often it matters.
 
 Answers go into the research file before the epics are written.
