@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { MANIFEST_VERSION, parseManifest } from "./manifest.contract.js";
 
-const app = { name: "greeting", description: "Greet the user.", html: "greeting.html", inputSchema: { type: "object" } };
+const app = {
+  name: "greeting",
+  description: "Greet the user.",
+  html: "greeting.html",
+  inputSchema: { type: "object" },
+};
 
 describe("parseManifest", () => {
   it("accepts a manifest of the current version", () => {

@@ -31,7 +31,8 @@ export function parseManifest(value: unknown): Manifest {
     if (typeof app.html !== "string" || !/^[\w.-]+\.html$/.test(app.html) || app.html.startsWith(".")) {
       return fail(`app "${app.name}" has an html path outside the build folder`);
     }
-    if (typeof app.inputSchema !== "object" || app.inputSchema === null) return fail(`app "${app.name}" lacks a schema`);
+    if (typeof app.inputSchema !== "object" || app.inputSchema === null)
+      return fail(`app "${app.name}" lacks a schema`);
     if (names.has(app.name)) return fail(`app "${app.name}" appears twice`);
     names.add(app.name);
   }

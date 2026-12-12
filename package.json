@@ -5,17 +5,33 @@
   "description": "Run your existing React components as MCP Apps in Claude and ChatGPT.",
   "license": "MIT",
   "author": "Sohab Sk",
-  "repository": { "type": "git", "url": "git+https://github.com/ITZSHOAIB/to-mcp-app.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ITZSHOAIB/to-mcp-app.git"
+  },
   "type": "module",
   "packageManager": "pnpm@10.34.10",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-    "./server": { "types": "./dist/server.d.ts", "default": "./dist/server.js" },
-    "./vite": { "types": "./dist/vite.d.ts", "default": "./dist/vite.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    },
     "./package.json": "./package.json"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "sideEffects": false,
   "scripts": {
     "build": "rimraf dist && tsc -p tsconfig.build.json",
@@ -40,9 +56,15 @@
     "vite": ">=6.0.0"
   },
   "peerDependenciesMeta": {
-    "react": { "optional": true },
-    "react-dom": { "optional": true },
-    "vite": { "optional": true }
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

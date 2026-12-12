@@ -1,10 +1,11 @@
 // registerApps(): each app in the build's manifest becomes an open tool and a View resource.
 // The server reads the manifest, never the app configs (ADR 0004).
-import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
-import { type AuthInfo, type CallToolResult, fromJsonSchema, type McpServer } from "@modelcontextprotocol/server";
+
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
+import { type AuthInfo, type CallToolResult, fromJsonSchema, type McpServer } from "@modelcontextprotocol/server";
 import { MANIFEST_FILE, type Manifest, parseManifest } from "../manifest/manifest.contract.js";
 
 export type OpenContext = { authInfo: AuthInfo | undefined };
@@ -37,7 +38,9 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
   }
   for (const name of Object.keys(options.apps)) {
     if (!names.has(name)) {
-      throw new Error(`to-mcp-app: registerApps has a handler for "${name}", which is not in ${join(dir, MANIFEST_FILE)}.`);
+      throw new Error(
+        `to-mcp-app: registerApps has a handler for "${name}", which is not in ${join(dir, MANIFEST_FILE)}.`,
+      );
     }
   }
 

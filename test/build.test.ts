@@ -1,0 +1,39 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { buildFixture } from "./build-fixture.js";
+
+describe("mcpApps build", () => {
+  it("emits one self-contained HTML file per app and a manifest", async () => {
+    const outDir = await buildFixture("basic");
+
+    const html = await readFile(join(outDir, "greeting.html"), "utf8");
+    // Judge the markup with script bodies removed: inlined code may contain any string.
+    const markup = html.replace(/(<script\b[^>]*>)[\s\S]*?(<\/script>)/g, "$1$2");
+    expect(html).toMatch(/<script type="module"[^>]*>[\s\S]+<\/script>/);
+    expect(markup).not.toMatch(/<script[^>]+src=/);
+    expect(markup).not.toMatch(/<link\b/);
+    expect(markup).toMatch(/<style[^>]*>[^<]*\.greeting-title/);
+
+    const manifest = JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8"));
+    expect(manifest).toEqual({
+      version: 1,
+      apps: [
+        {
+          name: "greeting",
+          description: "Greet the user by name.",
+          html: "greeting.html",
+          inputSchema: { type: "object", properties: {} },
+        },
+      ],
+    });
+  });
+
+  it("fails the build, naming the file, when an app config crashes on import", async () => {
+    await expect(buildFixture("broken")).rejects.toThrow(/broken\.app\.tsx[\s\S]*window/);
+  });
+
+  it("fails the build when a file does not export an app", async () => {
+    await expect(buildFixture("not-an-app")).rejects.toThrow(/plain\.app\.tsx must export default toMcpApp/);
+  });
+});

@@ -13,7 +13,8 @@ module.exports = {
     {
       name: "server-imports-server-or-contract",
       severity: "error",
-      comment: "A .server file runs in Node and never loads React or browser code. Import only .server or .contract files.",
+      comment:
+        "A .server file runs in Node and never loads React or browser code. Import only .server or .contract files.",
       from: { path: "\\.server\\.tsx?$" },
       to: { path: "\\.(client|build)\\.tsx?$" },
     },
@@ -27,7 +28,8 @@ module.exports = {
     {
       name: "contract-stays-environment-free",
       severity: "error",
-      comment: "A .contract file is shared by every environment. Import only other .contract files and plain libraries.",
+      comment:
+        "A .contract file is shared by every environment. Import only other .contract files and plain libraries.",
       from: { path: "\\.contract\\.tsx?$" },
       to: { path: "\\.(client|server|build)\\.tsx?$" },
     },

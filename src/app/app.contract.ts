@@ -11,6 +11,7 @@ export type AppConfig<P, D> = {
   props: (data: D) => P;
 };
 
+// biome-ignore lint/suspicious/noExplicitAny: the defaults let any app's definition stand in for "some app".
 export type AppDefinition<P = any, D = any> = {
   readonly [APP]: true;
   readonly component: ComponentType<P>;
