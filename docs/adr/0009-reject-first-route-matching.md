@@ -1,0 +1,3 @@
+# Reject-first route matching on the server
+
+Bridged paths are matched only on the server: first reject encoded slashes, backslashes, `%25`, dot segments, `;`, `//` and `?`/`#` in the path; then canonicalise; then match with path-to-regexp (9.0.1 or later; case-sensitive, no trailing slash) and validate each param. path-to-regexp decodes params after matching (`..%2F` becomes `../`) and older versions carry ReDoS CVEs, so matching alone is not safe. Upstream URLs are built by an `upstream()` helper that encodes params and asserts origin and path prefix, so `forward` cannot be steered into SSRF.

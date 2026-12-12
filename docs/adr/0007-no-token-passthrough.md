@@ -1,0 +1,3 @@
+# No token passthrough; credentials stay with the developer
+
+The bridge's `forward(req, { authInfo, userId, route, signal })` hook builds every upstream request, and the library never puts the incoming MCP access token on it: the MCP spec says servers MUST NOT pass it through. The user id comes from a `getUserId(authInfo)` hook, because the SDK's `AuthInfo` has no user field and its `clientId` names the client app, not the user. The library ships no token store or OAuth client; docs recommend upstream OAuth keyed by user, then RFC 8693 token exchange, then a service credential with an asserted user id for first-party APIs.
