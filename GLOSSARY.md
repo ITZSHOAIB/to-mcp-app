@@ -28,6 +28,10 @@ _Avoid_: widget, frame
 A callback prop of the component, mapped to an app-only tool call, a model context update or a chat message.
 _Avoid_: handler, event
 
+**Open tool**:
+The model-visible tool that shows an app's View; it shares the app's name.
+_Avoid_: show tool, launcher, main tool
+
 **App-only tool**:
 A server tool the View may call and the model is not shown.
 _Avoid_: private tool, hidden tool
@@ -60,7 +64,7 @@ The providers declared once and shared by every app.
 _Avoid_: shell (in code), layout
 
 **Fallback**:
-The text a host without UI shows instead of an app.
+The open tool's text result: what the model reads, and what a host without UI shows instead of the View.
 _Avoid_: alt text, summary
 
 **Direct fetch**:

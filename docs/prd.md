@@ -31,7 +31,7 @@ MCP Apps let a server show interactive UI in Claude, ChatGPT and other hosts. Ex
 | Network bridge | The component's own `fetch`/XHR calls reach allowlisted routes through the MCP server ([ADR 0006](adr/0006-network-bridge.md)) |
 | App shell | One `wrapper` declares the providers every exposed component needs |
 | Theme mapping | Host theme variables mapped onto shadcn and Tailwind variables |
-| Text fallback | Each app declares the text hosts without UI show instead |
+| Text fallback | The open tool's `text`, which hosts without UI show instead and the model always reads |
 | Build | A Vite plugin emits one HTML file per app and a `manifest.json` ([ADR 0004](adr/0004-config-compiles-to-html-and-manifest.md), [0005](adr/0005-vite-plugin-build.md)) |
 | Server helper | `to-mcp-app/server` registers apps, action tools and the bridge tool from the manifest |
 | Direct fetch | Opt-in escape hatch for public or large data ([ADR 0012](adr/0012-direct-fetch-escape-hatch.md)) |
