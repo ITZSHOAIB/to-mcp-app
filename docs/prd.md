@@ -97,25 +97,26 @@ Sources, measurements and the full threat model: [docs/research/bridge-auth-secu
 ## Quality gate
 
 - Every PR: typecheck, lint, unit tests (mapping, bridge, route matching) and an end-to-end test of the in-repo example in a fake host built on ext-apps' host bridge.
-- Every release: a written checklist run in real Claude and ChatGPT.
+- Every release: a written checklist run in real Claude and ChatGPT, including one iOS (WebKit) run; the spike covered only Android Chromium engines.
 - `0.1.0` ships when the demo passes in both hosts, using the in-repo shadcn example and one external real app. Until 1.0 the README says the API may change.
 
 ## Plan
 
-1. **Spike** (throwaway): the network bridge on real Claude and ChatGPT, with a deliberately complex component: nested children, a custom hook, a context provider, React Query fetching through the bridge, and router hooks. It must answer the open questions below.
+1. **Spike** (throwaway; done 2026-12-12, see Spike outcome): the network bridge on real Claude and ChatGPT, with a deliberately complex component: nested children, a custom hook, a context provider, React Query fetching through the bridge, and router hooks. It must answer the open questions below.
 2. **README-first API**: write the README as if v1 shipped (`toMcpApp` config, server helper, Vite plugin, bridge routes) and review it as one PR before implementation.
 3. **Epics**: a few domain epics with vertical-slice checklists, derived backwards from the demo sentence.
 4. **Build** slice by slice through the quality gate.
 5. **Outreach**: share the spike demo on Skybridge's Discord before the API freezes.
 
-## Open questions for the spike
+## Spike outcome
 
-1. Do Claude and ChatGPT reject the model calling an app-only tool?
-2. Is the View's `location.href` a real URL or `about:srcdoc`?
-3. Does Claude's ~150k-character result limit apply to View-initiated calls?
-4. Is `blob:` allowed for images and media?
-5. Does ChatGPT give the View `structuredContent` from View-initiated calls?
-6. Do View-initiated calls carry the same OAuth identity as model calls?
-7. GraphQL sends reads as `POST /graphql`, which the read-only default blocks, while marking it a write route also allows mutations. Do routes parse the GraphQL operation type, or is GraphQL an opt-in write route with docs? Decided after the spike shows how often it matters.
+The spike (2026-12-12) ran an unmodified, deliberately complex component through the bridge in Claude (Android app, web) and ChatGPT. The answers and evidence are in the research file's [spike results](research/bridge-auth-security.md#spike-results-2026-12-12). What they change in v1:
 
-Answers go into the research file before the epics are written.
+- **Message actions carry context.** A message action sends `updateModelContext` with what the View shows before `sendMessage`; without it the model answers from the first tool result.
+- **Direct fetch sets `ui.domain`.** Claude's sandbox origin otherwise changes per conversation, so exact-origin CORS cannot work ([ADR 0012](adr/0012-direct-fetch-escape-hatch.md)).
+- **No result-size workaround needed.** View-initiated calls returned 1,000,000 characters on both hosts; the 96 KB response cap stays a safety default, not a host limit.
+- **Tooling pins.** TypeScript 6.0.x (dependency-cruiser does not support 7.0), plus `packageManager` and `engines` in `package.json`.
+
+## Open questions
+
+1. GraphQL sends reads as `POST /graphql`, which the read-only default blocks, while marking it a write route also allows mutations. Do routes parse the GraphQL operation type, or is GraphQL an opt-in write route with docs? Decided when the first GraphQL user appears or during the bridge epic, whichever comes first.

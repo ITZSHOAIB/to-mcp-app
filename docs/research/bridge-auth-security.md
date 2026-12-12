@@ -340,13 +340,13 @@ Branch `spike/bridge` (throwaway). An unmodified orders app (axios over XHR, `fe
 | ChatGPT Android app | `chatgpt` 0.0.1 | Android WebView (Chrome 158) |
 | ext-apps basic host | `MCP Apps Host` 1.0.0 | Headless Chrome 159 (local) |
 
-**Not covered:** desktop Chromium or Electron, and iOS/Safari WebKit. They go on the release checklist.
+**Not covered:** desktop Chromium or Electron (same engine as the Android runs, so low risk), and iOS/Safari WebKit (different cookie and header behaviour). One iOS run goes on the release checklist.
 
 ### Open questions answered
 
 | # | Question | Claude | ChatGPT |
 |---|---|---|---|
-| 1 | Can the model call an app-only tool? | **No.** The tool is absent from the model's tool list; asked to call `orders__fetch`, the model replied it has no such tool | No model-initiated call reached the server; result of the direct-call test not yet recorded |
+| 1 | Can the model call an app-only tool? | **No.** The tool is absent from the model's tool list; asked to call `orders__fetch`, the model replied it has no such tool | **No.** The direct-call test was run and no model-initiated call reached the server |
 | 2 | Real URL or `about:srcdoc`? | **Real URL**: `https://<hash>.claudemcpcontent.com/mcp_apps?stable-origin=true&…` | **Real URL**: `https://mcp-endpoint-<hash>.web-sandbox.oaiusercontent.com/?app=skybridge&…` (the post-migration origin is already live) |
 | 3 | Size limit on View-initiated results | **None seen up to 1,000,000 characters** | **None seen up to 1,000,000 characters** |
 | 4 | `blob:` images | **Load** (`data:` too); `localStorage` works | **Load** (`data:` too); `localStorage` works |
