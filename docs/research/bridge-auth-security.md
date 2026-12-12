@@ -326,3 +326,48 @@ The library computes both host origins from the server URL and prints them at st
 9. How "Servers SHOULD check client capabilities before registering UI-enabled tools" (ext-apps) works under MCP 2026-07-28, where `tools/list` "no longer varies per-connection". Is per-request capability-gated listing allowed?
 10. `@modelcontextprotocol/express` 2.0.1 drops `expectedResource`. Confirm the fixed version before recommending the Express adapter.
 11. Prior art in MCP-UI and Skybridge: not reviewed.
+
+---
+
+## Spike results (2026-12-12)
+
+Branch `spike/bridge` (throwaway). An unmodified orders app (axios over XHR, `fetch`, React Query, React Router, a context provider with a custom hook, nested components, a write mutation, a chat-message action) ran through the bridge on real hosts. In-View probes reported to the server; every claim below comes from the server's call log.
+
+| Host | Client (`getHostVersion`) | Engine |
+|---|---|---|
+| Claude Android app | `ClaudeAndroid` 1.261209.19 | Android WebView (Chrome 158) |
+| Claude web | `Claude` 1.0.0 | Chrome 158 on Android |
+| ChatGPT Android app | `chatgpt` 0.0.1 | Android WebView (Chrome 158) |
+| ext-apps basic host | `MCP Apps Host` 1.0.0 | Headless Chrome 159 (local) |
+
+**Not covered:** desktop Chromium or Electron, and iOS/Safari WebKit. They go on the release checklist.
+
+### Open questions answered
+
+| # | Question | Claude | ChatGPT |
+|---|---|---|---|
+| 1 | Can the model call an app-only tool? | **No.** The tool is absent from the model's tool list; asked to call `orders__fetch`, the model replied it has no such tool | No model-initiated call reached the server; result of the direct-call test not yet recorded |
+| 2 | Real URL or `about:srcdoc`? | **Real URL**: `https://<hash>.claudemcpcontent.com/mcp_apps?stable-origin=true&…` | **Real URL**: `https://mcp-endpoint-<hash>.web-sandbox.oaiusercontent.com/?app=skybridge&…` (the post-migration origin is already live) |
+| 3 | Size limit on View-initiated results | **None seen up to 1,000,000 characters** | **None seen up to 1,000,000 characters** |
+| 4 | `blob:` images | **Load** (`data:` too); `localStorage` works | **Load** (`data:` too); `localStorage` works |
+| 5 | View gets `structuredContent` from its own calls? | **Yes** | **Yes** |
+| 6 | Same identity for model and View calls? | **Same path**: both via Anthropic's backend (`Claude-User`, 160.79.106.0/24). Model calls add `_meta["claudecode/toolUseId"]`; View calls do not. No login in the spike, so tokens were not compared | **Same path**: both via `openai-mcp/1.0.0`. Both carry `openai/subject` (anonymised user id) and `openai/session`; View calls add `openai/connector_id`, `openai/action_name`, `openai/link_id` |
+| 7 | GraphQL | Not tested; still open | — |
+
+### Bridge behaviour on real hosts (Claude and ChatGPT alike)
+
+- Reads (axios/XHR with `?status=`, `fetch` by id), router navigation and context-based formatting all worked with the component unchanged.
+- The write route (`POST /refund`) worked; React Query refreshed the view.
+- Denied by the server (`route_denied`): a non-allowlisted route, `..%2F` traversal, an unknown query key, `DELETE` on a read-only route.
+- Stopped in the View before any call: a third-party URL; the component's own `Authorization`, `X-Forwarded-For` and `X-HTTP-Method-Override` headers.
+- Upstream `Set-Cookie` never reached the View.
+- Upstream 404 reached the component as a `Response` with `status: 404` (ADR 0010 behaves as designed).
+
+### New findings that change the design
+
+1. **Claude's sandbox origin changes per conversation.** Two Claude Android runs against the same server URL got different `<hash>.claudemcpcontent.com` origins. Exact-origin CORS for direct fetch (ADR 0012) therefore needs `_meta.ui.domain` set; the library must set it when direct fetch is enabled. ChatGPT's origin was the same across runs.
+2. **A message action needs model context.** "Ask Claude about this order" sent only the order id; the model answered from the stale first tool result and said it had no way to look further. Message actions should send `updateModelContext` with what the View shows before `sendMessage`.
+3. **Hosts add identity hints to View calls.** ChatGPT sends `openai/subject` on both model and View calls. It may serve as a rate-limit key, but it is host-supplied metadata, not authentication; `getUserId` stays authInfo-based.
+4. **Bundle size.** The View built to 623 KB (187 KB gzip) as one HTML file: React, router, React Query, axios, ext-apps with its MCP client, zod, interceptors. No host refused it; the size goes on the watch list, not the v1 scope.
+5. **Tooling.** dependency-cruiser 18.9 does not support TypeScript 7.0 (pin TypeScript 6.0.x until 7.1). The first `pnpm` on this machine's PATH runs on its own Node 20 and skips rolldown's native binding; the repo needs `packageManager` and `engines` pinned.
+6. **CORS on `/mcp` is only for browser-based dev hosts** (the ext-apps basic host calls the server from the page). Claude and ChatGPT call it server-side.
