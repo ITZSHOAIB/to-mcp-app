@@ -128,8 +128,9 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
 type Schema = { type?: unknown; properties?: Record<string, Schema>; items?: Schema; additionalProperties?: unknown };
 
 /**
- * Drops the keys a schema does not list, at every depth, as zod's parse would, so a handler never sees what its
- * type hides. A schema that allows additional properties (a zod catchall) keeps them.
+ * Drops the keys a schema does not list inside plain objects and arrays, so a handler mostly sees what its type says.
+ * It is a convenience, not a guard: it follows only `properties` and `items`, so keys inside unions, intersections,
+ * records and nullable objects pass through. A schema that allows additional properties (a zod catchall) keeps them.
  */
 function known(args: Record<string, unknown> | undefined, schema: Record<string, unknown>): Record<string, unknown> {
   return (strip(args ?? {}, schema as Schema) as Record<string, unknown>) ?? {};

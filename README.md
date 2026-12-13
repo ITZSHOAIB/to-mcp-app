@@ -129,7 +129,7 @@ Add your server as a custom connector in Claude, or as a custom MCP server in Ch
 |---|---|---|
 | `name` | yes | App name, `snake_case`. Also the open tool's name |
 | `description` | yes | Tells the model when to open this View |
-| `input` | no | zod schema of the open tool's arguments. The server refuses wrong types, enum values, missing keys and broken lengths or patterns, and drops keys the schema does not list, at every depth. Refinements and transforms are not run: check them in the handler. Types your `open` handler: `AppHandlers<OpenArgs<typeof app>>` |
+| `input` | no | zod schema of the open tool's arguments. The server refuses wrong types, enum values, missing keys and broken lengths or patterns, and drops keys the schema does not list inside plain objects and arrays (keys inside unions, intersections, records and nullable objects pass through). Refinements and transforms are not run: check them in the handler, and never spread the arguments into another request. Types your `open` handler: `AppHandlers<OpenArgs<typeof app>>` |
 | `props` | yes | Turns the open tool's `data` into the component's props |
 | `wrapper` | no | Providers the component needs (store, query client, router, theme, i18n) |
 | `actions` | no | Callback props, see [Actions](#actions) |

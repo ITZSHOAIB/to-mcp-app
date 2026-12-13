@@ -69,7 +69,7 @@ it("exposes the input schema on the open tool and hands only matching arguments 
   expect(seen).toHaveLength(1);
 });
 
-it("drops unlisted keys at every depth, and keeps the keys a catchall schema allows", async () => {
+it("drops unlisted keys inside plain objects and arrays, keeps catchall keys, and passes unions through", async () => {
   const seen: Record<string, unknown>[] = [];
   const record: AppHandlers = {
     open: (args) => {
@@ -77,7 +77,7 @@ it("drops unlisted keys at every depth, and keeps the keys a catchall schema all
       return { text: "ok" };
     },
   };
-  const client = await serve("input-shapes", { nested: record, loose: record });
+  const client = await serve("input-shapes", { nested: record, loose: record, nullable: record });
 
   await client.callTool({
     name: "nested",
@@ -87,4 +87,8 @@ it("drops unlisted keys at every depth, and keeps the keys a catchall schema all
 
   await client.callTool({ name: "loose", arguments: { a: "x", b: "y" } });
   expect(seen.pop()).toEqual({ a: "x", b: "y" });
+
+  // The documented limit: a nullable object is a union in JSON Schema, and keys inside a union pass through.
+  await client.callTool({ name: "nullable", arguments: { filter: { status: "open", extra: 1 } } });
+  expect(seen.pop()).toEqual({ filter: { status: "open", extra: 1 } });
 });

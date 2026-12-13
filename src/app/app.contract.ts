@@ -17,7 +17,9 @@ export type AppConfig<P, D, A extends string = string, I extends ZodObject = Zod
   /**
    * The shape of the open tool's arguments. The server reads it as JSON Schema from the manifest: it refuses wrong
    * types, values outside an enum, missing required keys and broken lengths or patterns, and drops keys the schema does
-   * not list. Refinements and transforms are not run: check those in the `open` handler.
+   * not list inside plain objects and arrays. Keys inside unions, intersections, records and nullable objects are
+   * passed through, and refinements and transforms are not run: check those in the `open` handler, and never spread
+   * the arguments into another request.
    */
   input?: I;
   /** Turns the open tool's `data` into the component's props. */
