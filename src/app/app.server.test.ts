@@ -59,6 +59,37 @@ describe("registerApps", () => {
     expect(tool?._meta).toMatchObject({ ui: { resourceUri: "ui://greeting/view.html" } });
   });
 
+  it("exposes the open tool's input schema and refuses arguments that do not match it", async () => {
+    const withInput = await mkdtemp(join(tmpdir(), "to-mcp-app-input-"));
+    await writeFile(join(withInput, "greeting.html"), html);
+    await writeFile(
+      join(withInput, "manifest.json"),
+      JSON.stringify({
+        version: 2,
+        apps: [
+          {
+            name: "greeting",
+            description: "Greet.",
+            html: "greeting.html",
+            inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+            actions: [],
+          },
+        ],
+      }),
+    );
+    const server = new McpServer({ name: "test", version: "0.0.0" });
+    registerApps(server, { dir: withInput, apps: { greeting: noActions } });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    const client = new Client({ name: "test-client", version: "0.0.0" });
+    await client.connect(clientTransport);
+
+    const { tools } = await client.listTools();
+    expect(tools[0]?.inputSchema).toMatchObject({ required: ["name"] });
+    const result = await client.callTool({ name: "greeting", arguments: { name: 42 } }).catch((e) => e);
+    expect(result instanceof Error || result.isError).toBe(true);
+  });
+
   it("serves the View from the build folder as an MCP App resource", async () => {
     const client = await connect({ greeting });
     const { contents } = await client.readResource({ uri: "ui://greeting/view.html" });

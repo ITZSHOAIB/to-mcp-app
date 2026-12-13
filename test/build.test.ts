@@ -48,6 +48,40 @@ describe("mcpApps build", () => {
     expect(manifest.apps[0].actions).toEqual([]);
   });
 
+  it("builds several apps into one manifest, each with its own View", async () => {
+    const outDir = await buildFixture("multi");
+    const manifest = JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8"));
+    expect(manifest.apps.map((app: { name: string }) => app.name)).toEqual(["alpha", "beta"]);
+    for (const name of ["alpha", "beta"]) {
+      await expect(readFile(join(outDir, `${name}.html`), "utf8")).resolves.toContain("<!doctype html>");
+    }
+  });
+
+  it("writes the open tool's input schema into the manifest", async () => {
+    const outDir = await buildFixture("input");
+    const manifest = JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8"));
+    expect(manifest.apps[0].inputSchema).toMatchObject({
+      type: "object",
+      properties: { status: { enum: ["open", "shipped"] } },
+      required: ["status"],
+    });
+  });
+
+  it("inlines relative images and fonts into the HTML", async () => {
+    const html = await readFile(join(await buildFixture("assets"), "brand.html"), "utf8");
+    const markup = html.replace(/(<script\b[^>]*>)[\s\S]*?(<\/script>)/g, "$1$2");
+    expect(html).toMatch(/data:image\/png;base64,/);
+    expect(html).toMatch(/data:font\/woff2;base64,/);
+    expect(html).not.toMatch(/logo\.png|brand\.woff2/);
+    expect(markup).not.toMatch(/<link\b/);
+  });
+
+  it("resolves import.meta.env at build time", async () => {
+    const html = await readFile(join(await buildFixture("assets"), "brand.html"), "utf8");
+    expect(html).toContain("Hello from env");
+    expect(html).not.toContain("import.meta.env");
+  });
+
   it("replaces only its own earlier output, never other files in the output folder", async () => {
     const outDir = await buildFixture("basic");
     await writeFile(join(outDir, "keep-me.txt"), "not ours");

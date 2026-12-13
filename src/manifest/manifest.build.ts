@@ -120,7 +120,9 @@ function manifestEntry(app: AppDefinition): ManifestApp {
     name: app.config.name,
     description: app.config.description,
     html: `${app.config.name}.html`,
-    inputSchema: { type: "object", properties: {} },
+    inputSchema: app.config.input
+      ? (z.toJSONSchema(app.config.input, { io: "input" }) as Record<string, unknown>)
+      : { type: "object", properties: {} },
     // Only tool actions reach the server; message and context actions are the host's.
     actions: Object.entries(app.config.actions ?? {}).flatMap(([prop, action]) =>
       isToolAction(action)

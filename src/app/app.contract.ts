@@ -14,6 +14,8 @@ export type AppConfig<P, D, A extends string = string> = {
   name: string;
   /** Tells the model when to open this View. */
   description: string;
+  /** The shape of the open tool's arguments. The server refuses a call that does not match it. */
+  input?: ZodObject;
   /** Turns the open tool's `data` into the component's props. */
   props: (data: D) => Omit<P, A>;
   /** Callback props of the component, each wired to an app-only tool or the conversation. Not part of `props`. */
