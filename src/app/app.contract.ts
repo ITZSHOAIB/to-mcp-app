@@ -16,8 +16,8 @@ export type AppConfig<P, D, A extends string = string> = {
   description: string;
   /** Turns the open tool's `data` into the component's props. */
   props: (data: D) => Omit<P, A>;
-  /** Callback props of the component, each wired to an app-only tool. Their props are not part of `props`. */
-  actions?: { [Prop in A]: ToolAction };
+  /** Callback props of the component, each wired to an app-only tool or the conversation. Not part of `props`. */
+  actions?: { [Prop in A]: ToolAction | ConversationAction };
   /** Providers the component needs (store, query client, memory router). Wraps it inside the View. */
   wrapper?: ComponentType<{ children: ReactNode }>;
   /** `false` keeps the component's own styles: no host theme, shadcn variables or host fonts. */
@@ -34,6 +34,19 @@ export type ToolAction = {
   // biome-ignore lint/suspicious/noExplicitAny: the callback's own parameter types are the author's.
   args: (...callbackArgs: any[]) => Record<string, unknown>;
 };
+
+/**
+ * Turns the callback's arguments into what the View sends to the conversation. `context` replaces what the
+ * model knows about the View and is sent first; `message` is then posted as the user.
+ */
+// biome-ignore lint/suspicious/noExplicitAny: the callback's own parameter types are the author's.
+export type ConversationAction = (...callbackArgs: any[]) => ConversationUpdate;
+
+export type ConversationUpdate = { context: string; message?: string } | { context?: string; message: string };
+
+export function isToolAction(action: unknown): action is ToolAction {
+  return typeof action === "object" && action !== null && "tool" in action;
+}
 
 // biome-ignore lint/suspicious/noExplicitAny: the defaults let any app's definition stand in for "some app".
 export type AppDefinition<P = any, D = any> = {
@@ -57,7 +70,12 @@ export function toMcpApp<P extends object, D = unknown, A extends CallbackProps<
   if (!config.description?.trim()) {
     throw new Error(`to-mcp-app: app "${config.name}" needs a description; it tells the model when to open the View.`);
   }
-  for (const prop of Object.keys(config.actions ?? {})) {
+  for (const [prop, action] of Object.entries(config.actions ?? {})) {
+    if (typeof action !== "function" && !isToolAction(action)) {
+      throw new Error(
+        `to-mcp-app: action "${prop}" of app "${config.name}" must be a tool action ({ tool, args }) or a function that returns a message or context.`,
+      );
+    }
     if (!ACTION_PROP.test(prop)) {
       throw new Error(
         `to-mcp-app: action "${prop}" of app "${config.name}" must be a plain prop name; it becomes part of a tool name.`,

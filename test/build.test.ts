@@ -42,6 +42,12 @@ describe("mcpApps build", () => {
     ]);
   });
 
+  it("leaves message and context actions out of the manifest: the host runs them, not the server", async () => {
+    const outDir = await buildFixture("conversation");
+    const manifest = JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8"));
+    expect(manifest.apps[0].actions).toEqual([]);
+  });
+
   it("replaces only its own earlier output, never other files in the output folder", async () => {
     const outDir = await buildFixture("basic");
     await writeFile(join(outDir, "keep-me.txt"), "not ours");

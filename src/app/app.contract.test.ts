@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { isAppDefinition, toMcpApp } from "./app.contract.js";
+import { isAppDefinition, isToolAction, toMcpApp } from "./app.contract.js";
 
 const Note = (_: { onAdd: (text: string) => void }) => null;
 const NotesList = (_: { notes: string[]; onAdd: (text: string) => void }) => null;
@@ -40,7 +40,43 @@ describe("toMcpApp", () => {
       props: () => ({}),
       actions: { onAdd: { tool: { input: z.object({ text: z.string() }) }, args: (text: string) => ({ text }) } },
     });
-    expect(app.config.actions?.onAdd?.args("hi")).toEqual({ text: "hi" });
+    const onAdd = app.config.actions?.onAdd;
+    expect(isToolAction(onAdd) && onAdd.args("hi")).toEqual({ text: "hi" });
+  });
+
+  it("keeps message and context actions on the definition", () => {
+    const app = toMcpApp(Note, {
+      name: "notes",
+      description: "Show notes.",
+      props: () => ({}),
+      actions: { onAdd: (text: string) => ({ context: `The user is adding "${text}".`, message: `Add "${text}".` }) },
+    });
+    const onAdd = app.config.actions?.onAdd;
+    expect(typeof onAdd === "function" && onAdd("hi")).toEqual({
+      context: 'The user is adding "hi".',
+      message: 'Add "hi".',
+    });
+  });
+
+  it("rejects an action that is neither a tool action nor a function", () => {
+    expect(() =>
+      toMcpApp(Note, {
+        name: "notes",
+        description: "Show notes.",
+        props: () => ({}) as never,
+        actions: { onAdd: { message: "Add it." } } as never,
+      }),
+    ).toThrow(/onAdd.*tool.*function/);
+  });
+
+  it("rejects, at compile time, a message or context action that sends nothing", () => {
+    toMcpApp(Note, {
+      name: "notes",
+      description: "Show notes.",
+      props: () => ({}),
+      // @ts-expect-error it must return a message, a context or both
+      actions: { onAdd: () => ({}) },
+    });
   });
 
   it("rejects, at compile time, an action on a prop that is not a callback", () => {
