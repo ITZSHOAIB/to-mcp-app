@@ -17,16 +17,23 @@ describe("mcpApps build", () => {
 
     const manifest = JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8"));
     expect(manifest).toEqual({
-      version: 1,
+      version: 2,
       apps: [
         {
           name: "greeting",
           description: "Greet the user by name.",
           html: "greeting.html",
           inputSchema: { type: "object", properties: {} },
+          actions: [],
         },
       ],
     });
+  });
+
+  it("lists each tool action in the manifest", async () => {
+    const outDir = await buildFixture("actions");
+    const manifest = JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8"));
+    expect(manifest.apps[0].actions).toEqual([{ prop: "onAdd", tool: "notes__onAdd" }]);
   });
 
   it("replaces only its own earlier output, never other files in the output folder", async () => {

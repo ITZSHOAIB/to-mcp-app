@@ -9,6 +9,16 @@ export type AppConfig<P, D> = {
   description: string;
   /** Turns the open tool's `data` into the component's props. */
   props: (data: D) => P;
+  /** Callback props of the component, each wired to an app-only tool. */
+  actions?: { [Prop in keyof P & string]?: ToolAction };
+};
+
+/** Calls the app-only tool `<app>__<prop>`; its result's `data` is merged into the props. */
+export type ToolAction = {
+  tool: true;
+  /** Turns the callback's arguments into the tool's arguments. */
+  // biome-ignore lint/suspicious/noExplicitAny: the callback's own parameter types are the author's.
+  args: (...callbackArgs: any[]) => Record<string, unknown>;
 };
 
 // biome-ignore lint/suspicious/noExplicitAny: the defaults let any app's definition stand in for "some app".
@@ -20,6 +30,7 @@ export type AppDefinition<P = any, D = any> = {
 
 const APP: unique symbol = Symbol.for("to-mcp-app.app") as never;
 const APP_NAME = /^[a-z][a-z0-9_]*$/;
+const ACTION_PROP = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 export function toMcpApp<P extends object, D = unknown>(
   component: ComponentType<P>,
@@ -30,6 +41,13 @@ export function toMcpApp<P extends object, D = unknown>(
   }
   if (!config.description?.trim()) {
     throw new Error(`to-mcp-app: app "${config.name}" needs a description; it tells the model when to open the View.`);
+  }
+  for (const prop of Object.keys(config.actions ?? {})) {
+    if (!ACTION_PROP.test(prop)) {
+      throw new Error(
+        `to-mcp-app: action "${prop}" of app "${config.name}" must be a plain prop name; it becomes part of a tool name.`,
+      );
+    }
   }
   return { [APP]: true, component, config };
 }

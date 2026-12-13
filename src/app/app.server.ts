@@ -13,7 +13,17 @@ export type OpenContext = { authInfo: AuthInfo | undefined };
 export type AppHandlers = {
   /** Runs when the model opens the View. `text` goes to the model, `data` to the View's props. */
   open: (args: Record<string, unknown>, ctx: OpenContext) => Promise<OpenResult> | OpenResult;
+  /**
+   * One handler per tool action, by prop name. Each runs on every call to its app-only tool, from any
+   * client: authorize the user here, because the tool's visibility only hides it from the model.
+   */
+  actions?: Record<string, (args: Record<string, unknown>, ctx: ActionContext) => Promise<ActionResult> | ActionResult>;
 };
+
+export type ActionContext = { authInfo: AuthInfo | undefined };
+
+/** `data` is merged into the component's props. */
+export type ActionResult = { data?: Record<string, unknown> };
 
 export type OpenResult = { text: string; data?: Record<string, unknown> };
 
@@ -33,6 +43,24 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
   for (const app of manifest.apps) {
     if (!options.apps[app.name]) {
       throw new Error(`to-mcp-app: the manifest has app "${app.name}" but registerApps has no handler for it.`);
+    }
+  }
+  for (const app of manifest.apps) {
+    const handlers = options.apps[app.name]?.actions ?? {};
+    for (const { prop } of app.actions) {
+      if (!handlers[prop]) {
+        throw new Error(
+          `to-mcp-app: app "${app.name}" has the action "${prop}" but registerApps has no action handler for it.`,
+        );
+      }
+    }
+    const known = new Set(app.actions.map((action) => action.prop));
+    for (const prop of Object.keys(handlers)) {
+      if (!known.has(prop)) {
+        throw new Error(
+          `to-mcp-app: registerApps has an action handler "${prop}" for "${app.name}", which is not in ${join(dir, MANIFEST_FILE)}.`,
+        );
+      }
     }
   }
   for (const name of Object.keys(options.apps)) {
@@ -71,6 +99,28 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
         };
       },
     );
+
+    for (const { prop, tool } of app.actions) {
+      const run = (handlers.actions as NonNullable<AppHandlers["actions"]>)[prop] as NonNullable<
+        AppHandlers["actions"]
+      >[string];
+      registerAppTool(
+        server,
+        tool,
+        {
+          description: `The ${prop} action of the ${app.name} View.`,
+          inputSchema: fromJsonSchema<Record<string, unknown>>({ type: "object" } as never),
+          _meta: { ui: { resourceUri: uri, visibility: ["app"] } },
+        },
+        async (args: Record<string, unknown>, ctx): Promise<CallToolResult> => {
+          const result = await run(args ?? {}, { authInfo: ctx.http?.authInfo });
+          return {
+            content: [{ type: "text", text: `${tool} done.` }],
+            ...(result?.data === undefined ? {} : { structuredContent: result.data }),
+          };
+        },
+      );
+    }
   }
 }
 

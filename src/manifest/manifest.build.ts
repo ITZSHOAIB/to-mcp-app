@@ -114,6 +114,7 @@ function manifestEntry(app: AppDefinition): ManifestApp {
     description: app.config.description,
     html: `${app.config.name}.html`,
     inputSchema: { type: "object", properties: {} },
+    actions: Object.keys(app.config.actions ?? {}).map((prop) => ({ prop, tool: `${app.config.name}__${prop}` })),
   };
 }
 

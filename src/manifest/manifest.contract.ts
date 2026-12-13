@@ -1,6 +1,6 @@
 // The manifest the build writes and the server reads, so the server never imports an app (ADR 0004).
 
-export const MANIFEST_VERSION = 1;
+export const MANIFEST_VERSION = 2;
 export const MANIFEST_FILE = "manifest.json";
 
 export type ManifestApp = {
@@ -10,7 +10,11 @@ export type ManifestApp = {
   html: string;
   /** JSON Schema of the open tool's arguments. */
   inputSchema: Record<string, unknown>;
+  /** The tool actions: each is an app-only tool named `<app>__<prop>`. */
+  actions: ManifestAction[];
 };
+
+export type ManifestAction = { prop: string; tool: string };
 
 export type Manifest = { version: typeof MANIFEST_VERSION; apps: ManifestApp[] };
 
@@ -33,6 +37,12 @@ export function parseManifest(value: unknown): Manifest {
     }
     if (typeof app.inputSchema !== "object" || app.inputSchema === null)
       return fail(`app "${app.name}" lacks a schema`);
+    if (!Array.isArray(app.actions)) return fail(`app "${app.name}" lacks an actions list`);
+    for (const action of app.actions) {
+      if (typeof action?.prop !== "string" || action.tool !== `${app.name}__${action.prop}`) {
+        return fail(`app "${app.name}" has an action whose tool is not "${app.name}__<prop>"`);
+      }
+    }
     if (names.has(app.name)) return fail(`app "${app.name}" appears twice`);
     names.add(app.name);
   }

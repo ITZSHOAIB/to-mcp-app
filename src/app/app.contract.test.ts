@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isAppDefinition, toMcpApp } from "./app.contract.js";
 
+const Note = (_: { onAdd: (text: string) => void }) => null;
 const Greeting = (props: { name: string }) => props.name;
 
 describe("toMcpApp", () => {
@@ -28,5 +29,26 @@ describe("toMcpApp", () => {
   it("does not mistake other values for an app definition", () => {
     expect(isAppDefinition({ component: Greeting, config: {} })).toBe(false);
     expect(isAppDefinition(undefined)).toBe(false);
+  });
+
+  it("keeps tool actions on the definition", () => {
+    const app = toMcpApp(Note, {
+      name: "notes",
+      description: "Show notes.",
+      props: () => ({ onAdd: () => {} }),
+      actions: { onAdd: { tool: true, args: (text: string) => ({ text }) } },
+    });
+    expect(app.config.actions?.onAdd?.args("hi")).toEqual({ text: "hi" });
+  });
+
+  it.each(["on-add", "1add", "add note"])("rejects the action name %j, which cannot be part of a tool name", (prop) => {
+    expect(() =>
+      toMcpApp(Note, {
+        name: "notes",
+        description: "Show notes.",
+        props: () => ({ onAdd: () => {} }),
+        actions: { [prop]: { tool: true, args: () => ({}) } } as never,
+      }),
+    ).toThrow(/action/);
   });
 });

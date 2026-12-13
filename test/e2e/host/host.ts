@@ -6,6 +6,8 @@ import type { CallToolResult } from "@modelcontextprotocol/server";
 declare global {
   interface Window {
     showApp(html: string, result: CallToolResult): Promise<void>;
+    /** Provided by the test through Playwright: forwards the View's tool calls to the MCP server. */
+    hostCallTool(params: { name: string; arguments?: Record<string, unknown> }): Promise<CallToolResult>;
   }
 }
 
@@ -20,6 +22,7 @@ window.showApp = async (html, result) => {
   const initialized = new Promise<void>((resolve) => {
     bridge.oninitialized = () => resolve();
   });
+  bridge.oncalltool = (params) => window.hostCallTool(params);
   await bridge.connect(new PostMessageTransport(view, view));
   iframe.srcdoc = html;
 
