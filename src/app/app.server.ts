@@ -92,7 +92,7 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
         _meta: { ui: { resourceUri: uri } },
       },
       async (args: Record<string, unknown>, ctx): Promise<CallToolResult> => {
-        const result = await handlers.open(args ?? {}, { authInfo: ctx.http?.authInfo });
+        const result = await handlers.open(known(args, app.inputSchema), { authInfo: ctx.http?.authInfo });
         if (typeof result?.text !== "string") {
           throw new Error(`to-mcp-app: the open handler of "${app.name}" must return { text, data? }.`);
         }
@@ -114,7 +114,7 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
           _meta: { ui: { resourceUri: uri, visibility: ["app"] } },
         },
         async (args: Record<string, unknown>, ctx): Promise<CallToolResult> => {
-          const result = await run(args ?? {}, { authInfo: ctx.http?.authInfo });
+          const result = await run(known(args, inputSchema), { authInfo: ctx.http?.authInfo });
           return {
             content: [{ type: "text", text: `${tool} done.` }],
             ...(result?.data === undefined ? {} : { structuredContent: result.data }),
@@ -123,6 +123,13 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
       );
     }
   }
+}
+
+/** Drops the keys the schema does not list, as zod would, so a handler never sees what its type hides. */
+function known(args: Record<string, unknown> | undefined, schema: Record<string, unknown>): Record<string, unknown> {
+  const properties = schema.properties;
+  if (typeof properties !== "object" || properties === null) return args ?? {};
+  return Object.fromEntries(Object.entries(args ?? {}).filter(([key]) => Object.hasOwn(properties, key)));
 }
 
 function loadManifest(dir: string): Manifest {

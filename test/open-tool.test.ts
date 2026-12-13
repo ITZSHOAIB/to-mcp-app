@@ -59,6 +59,11 @@ it("exposes the input schema on the open tool and hands only matching arguments 
   await client.callTool({ name: "orders", arguments: { status: "open" } });
   expect(seen).toEqual([{ status: "open" }]);
 
+  // Keys the schema does not list never reach the handler, which OpenArgs says do not exist.
+  await client.callTool({ name: "orders", arguments: { status: "shipped", extra: "x" } });
+  expect(seen.at(-1)).toEqual({ status: "shipped" });
+  seen.pop();
+
   const refused = await client.callTool({ name: "orders", arguments: { status: "lost" } }).catch((error) => error);
   expect(String(refused?.message ?? JSON.stringify(refused))).toMatch(/status/);
   expect(seen).toHaveLength(1);

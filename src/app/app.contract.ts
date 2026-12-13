@@ -14,7 +14,11 @@ export type AppConfig<P, D, A extends string = string, I extends ZodObject = Zod
   name: string;
   /** Tells the model when to open this View. */
   description: string;
-  /** The shape of the open tool's arguments. The server refuses a call that does not match it. */
+  /**
+   * The shape of the open tool's arguments. The server reads it as JSON Schema from the manifest: it refuses wrong
+   * types, values outside an enum, missing required keys and broken lengths or patterns, and drops keys the schema does
+   * not list. Refinements and transforms are not run: check those in the `open` handler.
+   */
   input?: I;
   /** Turns the open tool's `data` into the component's props. */
   props: (data: D) => Omit<P, A>;
@@ -29,7 +33,7 @@ export type AppConfig<P, D, A extends string = string, I extends ZodObject = Zod
 /** Calls the app-only tool `<app>__<prop>`; its result's `data` is merged into the props. */
 export type ToolAction = {
   tool: {
-    /** The shape of the tool's arguments. The server refuses any call that does not match it. */
+    /** The shape of the tool's arguments, enforced as for the open tool's `input`: refinements and transforms are not run. */
     input: ZodObject;
   };
   /** Turns the callback's arguments into the tool's arguments. */
