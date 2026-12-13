@@ -48,8 +48,8 @@ export function parseManifest(value: unknown): Manifest {
       return fail(`app "${app.name}" lacks a schema`);
     if (!Array.isArray(app.actions)) return fail(`app "${app.name}" lacks an actions list`);
     for (const action of app.actions) {
-      if (typeof action?.inputSchema !== "object" || action.inputSchema === null) {
-        return fail(`app "${app.name}" has an action without an input schema`);
+      if (action?.inputSchema?.type !== "object") {
+        return fail(`app "${app.name}" has an action whose input schema is not an object`);
       }
       if (typeof action?.prop !== "string" || action.tool !== actionToolName(app.name, action.prop)) {
         return fail(`app "${app.name}" has an action whose tool is not "${app.name}__<prop>"`);

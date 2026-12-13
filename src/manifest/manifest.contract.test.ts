@@ -41,6 +41,13 @@ describe("parseManifest", () => {
       "an action without an input schema",
       { version: MANIFEST_VERSION, apps: [{ ...app, actions: [{ prop: "onAdd", tool: "greeting__onAdd" }] }] },
     ],
+    [
+      "an action whose input schema is not an object",
+      {
+        version: MANIFEST_VERSION,
+        apps: [{ ...app, actions: [{ prop: "onAdd", tool: "greeting__onAdd", inputSchema: { type: "string" } }] }],
+      },
+    ],
     ["duplicate app names", { version: MANIFEST_VERSION, apps: [app, app] }],
   ])("rejects %s", (_, value) => {
     expect(() => parseManifest(value)).toThrow(/manifest/);

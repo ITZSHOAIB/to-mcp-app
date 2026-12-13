@@ -1,7 +1,7 @@
 // toMcpApp(): describes an app. It only returns a definition and never touches the DOM,
 // so the build can import an app config in Node to write the manifest (ADR 0004).
 import type { ComponentType } from "react";
-import type { ZodType } from "zod";
+import type { ZodObject } from "zod";
 
 /** The names of the props that are callbacks. */
 export type CallbackProps<P> = {
@@ -24,7 +24,7 @@ export type AppConfig<P, D, A extends string = string> = {
 export type ToolAction = {
   tool: {
     /** The shape of the tool's arguments. The server refuses any call that does not match it. */
-    input: ZodType;
+    input: ZodObject;
   };
   /** Turns the callback's arguments into the tool's arguments. */
   // biome-ignore lint/suspicious/noExplicitAny: the callback's own parameter types are the author's.

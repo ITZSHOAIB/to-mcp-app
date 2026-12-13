@@ -53,6 +53,16 @@ describe("toMcpApp", () => {
     });
   });
 
+  it("rejects, at compile time, an input schema that is not an object", () => {
+    toMcpApp(NotesList, {
+      name: "notes",
+      description: "Show notes.",
+      props: () => ({ notes: [] }),
+      // @ts-expect-error a tool takes named arguments, so its input is an object schema
+      actions: { onAdd: { tool: { input: z.string() }, args: (text: string) => ({ text }) } },
+    });
+  });
+
   it.each(["on-add", "1add", "add note"])("rejects the action name %j, which cannot be part of a tool name", (prop) => {
     expect(() =>
       toMcpApp(Note, {
