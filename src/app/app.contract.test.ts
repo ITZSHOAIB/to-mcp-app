@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { isAppDefinition, toMcpApp } from "./app.contract.js";
 
 const Note = (_: { onAdd: (text: string) => void }) => null;
+const NotesList = (_: { notes: string[]; onAdd: (text: string) => void }) => null;
 const Greeting = (props: { name: string }) => props.name;
 
 describe("toMcpApp", () => {
@@ -35,10 +37,20 @@ describe("toMcpApp", () => {
     const app = toMcpApp(Note, {
       name: "notes",
       description: "Show notes.",
-      props: () => ({ onAdd: () => {} }),
-      actions: { onAdd: { tool: true, args: (text: string) => ({ text }) } },
+      props: () => ({}),
+      actions: { onAdd: { tool: { input: z.object({ text: z.string() }) }, args: (text: string) => ({ text }) } },
     });
     expect(app.config.actions?.onAdd?.args("hi")).toEqual({ text: "hi" });
+  });
+
+  it("rejects, at compile time, an action on a prop that is not a callback", () => {
+    toMcpApp(NotesList, {
+      name: "notes",
+      description: "Show notes.",
+      props: () => ({ notes: [] }),
+      // @ts-expect-error `notes` is data, not a callback
+      actions: { notes: { tool: { input: z.object({}) }, args: () => ({}) } },
+    });
   });
 
   it.each(["on-add", "1add", "add note"])("rejects the action name %j, which cannot be part of a tool name", (prop) => {
@@ -46,8 +58,8 @@ describe("toMcpApp", () => {
       toMcpApp(Note, {
         name: "notes",
         description: "Show notes.",
-        props: () => ({ onAdd: () => {} }),
-        actions: { [prop]: { tool: true, args: () => ({}) } } as never,
+        props: () => ({}) as never,
+        actions: { [prop]: { tool: { input: z.object({}) }, args: () => ({}) } } as never,
       }),
     ).toThrow(/action/);
   });

@@ -33,7 +33,13 @@ describe("mcpApps build", () => {
   it("lists each tool action in the manifest", async () => {
     const outDir = await buildFixture("actions");
     const manifest = JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8"));
-    expect(manifest.apps[0].actions).toEqual([{ prop: "onAdd", tool: "notes__onAdd" }]);
+    expect(manifest.apps[0].actions).toMatchObject([
+      {
+        prop: "onAdd",
+        tool: "notes__onAdd",
+        inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+      },
+    ]);
   });
 
   it("replaces only its own earlier output, never other files in the output folder", async () => {

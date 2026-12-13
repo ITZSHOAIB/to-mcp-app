@@ -17,7 +17,12 @@ export type ManifestApp = {
 /** The app-only tool of a tool action. */
 export const actionToolName = (app: string, prop: string) => `${app}__${prop}`;
 
-export type ManifestAction = { prop: string; tool: string };
+export type ManifestAction = {
+  prop: string;
+  tool: string;
+  /** JSON Schema of the tool's arguments. */
+  inputSchema: Record<string, unknown>;
+};
 
 export type Manifest = { version: typeof MANIFEST_VERSION; apps: ManifestApp[] };
 
@@ -43,6 +48,9 @@ export function parseManifest(value: unknown): Manifest {
       return fail(`app "${app.name}" lacks a schema`);
     if (!Array.isArray(app.actions)) return fail(`app "${app.name}" lacks an actions list`);
     for (const action of app.actions) {
+      if (typeof action?.inputSchema !== "object" || action.inputSchema === null) {
+        return fail(`app "${app.name}" has an action without an input schema`);
+      }
       if (typeof action?.prop !== "string" || action.tool !== actionToolName(app.name, action.prop)) {
         return fail(`app "${app.name}" has an action whose tool is not "${app.name}__<prop>"`);
       }

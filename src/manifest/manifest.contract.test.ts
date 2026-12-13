@@ -6,7 +6,7 @@ const app = {
   description: "Greet the user.",
   html: "greeting.html",
   inputSchema: { type: "object" },
-  actions: [{ prop: "onAdd", tool: "greeting__onAdd" }],
+  actions: [{ prop: "onAdd", tool: "greeting__onAdd", inputSchema: { type: "object" } }],
 };
 
 describe("parseManifest", () => {
@@ -31,11 +31,15 @@ describe("parseManifest", () => {
     ["an app without an actions list", { version: MANIFEST_VERSION, apps: [{ ...app, actions: undefined }] }],
     [
       "an action whose tool is not <app>__<prop>",
-      { version: MANIFEST_VERSION, apps: [{ ...app, actions: [{ prop: "onAdd", tool: "other" }] }] },
+      { version: MANIFEST_VERSION, apps: [{ ...app, actions: [{ prop: "onAdd", tool: "other", inputSchema: {} }] }] },
     ],
     [
       "tool names that collide",
       { version: MANIFEST_VERSION, apps: [app, { ...app, name: "greeting__onAdd", actions: [] }] },
+    ],
+    [
+      "an action without an input schema",
+      { version: MANIFEST_VERSION, apps: [{ ...app, actions: [{ prop: "onAdd", tool: "greeting__onAdd" }] }] },
     ],
     ["duplicate app names", { version: MANIFEST_VERSION, apps: [app, app] }],
   ])("rejects %s", (_, value) => {

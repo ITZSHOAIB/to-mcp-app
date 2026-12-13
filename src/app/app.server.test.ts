@@ -22,7 +22,13 @@ beforeAll(async () => {
           description: "Greet the user.",
           html: "greeting.html",
           inputSchema: { type: "object", properties: {} },
-          actions: [{ prop: "onRename", tool: "greeting__onRename" }],
+          actions: [
+            {
+              prop: "onRename",
+              tool: "greeting__onRename",
+              inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+            },
+          ],
         },
       ],
     }),
@@ -109,6 +115,24 @@ describe("registerApps", () => {
     expect(result.structuredContent).toEqual({ name: "Grace" });
   });
 
+  it("refuses arguments that do not match the action's input schema, without running the handler", async () => {
+    let ran = false;
+    const client = await connect({
+      greeting: {
+        open,
+        actions: {
+          onRename: async () => {
+            ran = true;
+            return {};
+          },
+        },
+      },
+    });
+    const result = await client.callTool({ name: "greeting__onRename", arguments: { name: 42 } }).catch((e) => e);
+    expect(result instanceof Error || result.isError).toBe(true);
+    expect(ran).toBe(false);
+  });
+
   it("runs the handler on every call, with the caller's auth, because app-only visibility is not access control", async () => {
     const seen: unknown[] = [];
     const guarded: AppHandlers = {
@@ -144,7 +168,7 @@ describe("registerApps", () => {
             description: "x",
             html: "greeting.html",
             inputSchema: {},
-            actions: [{ prop: "constructor", tool: "greeting__constructor" }],
+            actions: [{ prop: "constructor", tool: "greeting__constructor", inputSchema: { type: "object" } }],
           },
         ],
       }),

@@ -103,14 +103,14 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
       },
     );
 
-    for (const { prop, tool } of app.actions) {
+    for (const { prop, tool, inputSchema } of app.actions) {
       const run = actionHandlers[prop] as ActionHandler;
       registerAppTool(
         server,
         tool,
         {
           description: `The ${prop} action of the ${app.name} View.`,
-          inputSchema: fromJsonSchema<Record<string, unknown>>({ type: "object" } as never),
+          inputSchema: fromJsonSchema<Record<string, unknown>>(inputSchema as never),
           _meta: { ui: { resourceUri: uri, visibility: ["app"] } },
         },
         async (args: Record<string, unknown>, ctx): Promise<CallToolResult> => {

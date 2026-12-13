@@ -1,21 +1,31 @@
 // toMcpApp(): describes an app. It only returns a definition and never touches the DOM,
 // so the build can import an app config in Node to write the manifest (ADR 0004).
 import type { ComponentType } from "react";
+import type { ZodType } from "zod";
 
-export type AppConfig<P, D> = {
+/** The names of the props that are callbacks. */
+export type CallbackProps<P> = {
+  [K in keyof P]-?: NonNullable<P[K]> extends (...args: never[]) => unknown ? K : never;
+}[keyof P] &
+  string;
+
+export type AppConfig<P, D, A extends string = string> = {
   /** App name in snake_case. Also the open tool's name. */
   name: string;
   /** Tells the model when to open this View. */
   description: string;
   /** Turns the open tool's `data` into the component's props. */
-  props: (data: D) => P;
-  /** Callback props of the component, each wired to an app-only tool. */
-  actions?: { [Prop in keyof P & string]?: ToolAction };
+  props: (data: D) => Omit<P, A>;
+  /** Callback props of the component, each wired to an app-only tool. Their props are not part of `props`. */
+  actions?: { [Prop in A]: ToolAction };
 };
 
 /** Calls the app-only tool `<app>__<prop>`; its result's `data` is merged into the props. */
 export type ToolAction = {
-  tool: true;
+  tool: {
+    /** The shape of the tool's arguments. The server refuses any call that does not match it. */
+    input: ZodType;
+  };
   /** Turns the callback's arguments into the tool's arguments. */
   // biome-ignore lint/suspicious/noExplicitAny: the callback's own parameter types are the author's.
   args: (...callbackArgs: any[]) => Record<string, unknown>;
@@ -25,16 +35,17 @@ export type ToolAction = {
 export type AppDefinition<P = any, D = any> = {
   readonly [APP]: true;
   readonly component: ComponentType<P>;
-  readonly config: AppConfig<P, D>;
+  // biome-ignore lint/suspicious/noExplicitAny: any set of action names.
+  readonly config: AppConfig<P, D, any>;
 };
 
 const APP: unique symbol = Symbol.for("to-mcp-app.app") as never;
 const APP_NAME = /^[a-z][a-z0-9_]*$/;
 const ACTION_PROP = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-export function toMcpApp<P extends object, D = unknown>(
+export function toMcpApp<P extends object, D = unknown, A extends CallbackProps<P> = never>(
   component: ComponentType<P>,
-  config: AppConfig<P, D>,
+  config: AppConfig<P, D, A>,
 ): AppDefinition<P, D> {
   if (!APP_NAME.test(config.name)) {
     throw new Error(`to-mcp-app: app name "${config.name}" must be snake_case, like "order_list".`);

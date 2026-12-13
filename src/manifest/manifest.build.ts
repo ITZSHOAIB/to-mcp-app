@@ -18,7 +18,8 @@ import {
   type UserConfig,
 } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
-import { type AppDefinition, isAppDefinition } from "../app/app.contract.js";
+import { z } from "zod";
+import { type AppDefinition, isAppDefinition, type ToolAction } from "../app/app.contract.js";
 import {
   actionToolName,
   MANIFEST_FILE,
@@ -120,9 +121,10 @@ function manifestEntry(app: AppDefinition): ManifestApp {
     description: app.config.description,
     html: `${app.config.name}.html`,
     inputSchema: { type: "object", properties: {} },
-    actions: Object.keys(app.config.actions ?? {}).map((prop) => ({
+    actions: Object.entries((app.config.actions ?? {}) as Record<string, ToolAction>).map(([prop, action]) => ({
       prop,
       tool: actionToolName(app.config.name, prop),
+      inputSchema: z.toJSONSchema(action.tool.input, { io: "input" }) as Record<string, unknown>,
     })),
   };
 }
