@@ -1,35 +1,64 @@
 // toMcpApp(): describes an app. It only returns a definition and never touches the DOM,
 // so the build can import an app config in Node to write the manifest (ADR 0004).
 import type { ComponentType } from "react";
+import type { ZodObject } from "zod";
 
-export type AppConfig<P, D> = {
+/** The names of the props that are callbacks. */
+export type CallbackProps<P> = {
+  [K in keyof P]-?: NonNullable<P[K]> extends (...args: never[]) => unknown ? K : never;
+}[keyof P] &
+  string;
+
+export type AppConfig<P, D, A extends string = string> = {
   /** App name in snake_case. Also the open tool's name. */
   name: string;
   /** Tells the model when to open this View. */
   description: string;
   /** Turns the open tool's `data` into the component's props. */
-  props: (data: D) => P;
+  props: (data: D) => Omit<P, A>;
+  /** Callback props of the component, each wired to an app-only tool. Their props are not part of `props`. */
+  actions?: { [Prop in A]: ToolAction };
+};
+
+/** Calls the app-only tool `<app>__<prop>`; its result's `data` is merged into the props. */
+export type ToolAction = {
+  tool: {
+    /** The shape of the tool's arguments. The server refuses any call that does not match it. */
+    input: ZodObject;
+  };
+  /** Turns the callback's arguments into the tool's arguments. */
+  // biome-ignore lint/suspicious/noExplicitAny: the callback's own parameter types are the author's.
+  args: (...callbackArgs: any[]) => Record<string, unknown>;
 };
 
 // biome-ignore lint/suspicious/noExplicitAny: the defaults let any app's definition stand in for "some app".
 export type AppDefinition<P = any, D = any> = {
   readonly [APP]: true;
   readonly component: ComponentType<P>;
-  readonly config: AppConfig<P, D>;
+  // biome-ignore lint/suspicious/noExplicitAny: any set of action names.
+  readonly config: AppConfig<P, D, any>;
 };
 
 const APP: unique symbol = Symbol.for("to-mcp-app.app") as never;
 const APP_NAME = /^[a-z][a-z0-9_]*$/;
+const ACTION_PROP = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-export function toMcpApp<P extends object, D = unknown>(
+export function toMcpApp<P extends object, D = unknown, A extends CallbackProps<P> = never>(
   component: ComponentType<P>,
-  config: AppConfig<P, D>,
+  config: AppConfig<P, D, A>,
 ): AppDefinition<P, D> {
   if (!APP_NAME.test(config.name)) {
     throw new Error(`to-mcp-app: app name "${config.name}" must be snake_case, like "order_list".`);
   }
   if (!config.description?.trim()) {
     throw new Error(`to-mcp-app: app "${config.name}" needs a description; it tells the model when to open the View.`);
+  }
+  for (const prop of Object.keys(config.actions ?? {})) {
+    if (!ACTION_PROP.test(prop)) {
+      throw new Error(
+        `to-mcp-app: action "${prop}" of app "${config.name}" must be a plain prop name; it becomes part of a tool name.`,
+      );
+    }
   }
   return { [APP]: true, component, config };
 }

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { isAppDefinition, toMcpApp } from "./app.contract.js";
 
+const Note = (_: { onAdd: (text: string) => void }) => null;
+const NotesList = (_: { notes: string[]; onAdd: (text: string) => void }) => null;
 const Greeting = (props: { name: string }) => props.name;
 
 describe("toMcpApp", () => {
@@ -28,5 +31,46 @@ describe("toMcpApp", () => {
   it("does not mistake other values for an app definition", () => {
     expect(isAppDefinition({ component: Greeting, config: {} })).toBe(false);
     expect(isAppDefinition(undefined)).toBe(false);
+  });
+
+  it("keeps tool actions on the definition", () => {
+    const app = toMcpApp(Note, {
+      name: "notes",
+      description: "Show notes.",
+      props: () => ({}),
+      actions: { onAdd: { tool: { input: z.object({ text: z.string() }) }, args: (text: string) => ({ text }) } },
+    });
+    expect(app.config.actions?.onAdd?.args("hi")).toEqual({ text: "hi" });
+  });
+
+  it("rejects, at compile time, an action on a prop that is not a callback", () => {
+    toMcpApp(NotesList, {
+      name: "notes",
+      description: "Show notes.",
+      props: () => ({ notes: [] }),
+      // @ts-expect-error `notes` is data, not a callback
+      actions: { notes: { tool: { input: z.object({}) }, args: () => ({}) } },
+    });
+  });
+
+  it("rejects, at compile time, an input schema that is not an object", () => {
+    toMcpApp(NotesList, {
+      name: "notes",
+      description: "Show notes.",
+      props: () => ({ notes: [] }),
+      // @ts-expect-error a tool takes named arguments, so its input is an object schema
+      actions: { onAdd: { tool: { input: z.string() }, args: (text: string) => ({ text }) } },
+    });
+  });
+
+  it.each(["on-add", "1add", "add note"])("rejects the action name %j, which cannot be part of a tool name", (prop) => {
+    expect(() =>
+      toMcpApp(Note, {
+        name: "notes",
+        description: "Show notes.",
+        props: () => ({}) as never,
+        actions: { [prop]: { tool: { input: z.object({}) }, args: () => ({}) } } as never,
+      }),
+    ).toThrow(/action/);
   });
 });

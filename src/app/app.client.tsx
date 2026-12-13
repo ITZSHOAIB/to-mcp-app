@@ -1,9 +1,10 @@
 // mountApp(): runs an app definition as a View. The build's generated entry calls it;
 // app configs never do.
 import { useApp } from "@modelcontextprotocol/ext-apps/react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { AppDefinition } from "./app.contract.js";
+import { actionToolName } from "../manifest/manifest.contract.js";
+import type { AppDefinition, ToolAction } from "./app.contract.js";
 
 export function mountApp(app: AppDefinition) {
   const root = document.getElementById("root") ?? document.body.appendChild(document.createElement("div"));
@@ -13,6 +14,7 @@ export function mountApp(app: AppDefinition) {
 function View({ app: { component: Component, config } }: { app: AppDefinition }) {
   const [props, setProps] = useState<object | null>(null);
   const [propsError, setPropsError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const { app: host, error } = useApp({
     appInfo: { name: config.name, version: "0.0.0" },
     capabilities: {},
@@ -28,6 +30,25 @@ function View({ app: { component: Component, config } }: { app: AppDefinition })
     },
   });
 
+  // Each tool action replaces its callback prop; the result's data is merged into the props.
+  const callbacks = useMemo(() => {
+    const entries = (Object.entries(config.actions ?? {}) as [string, ToolAction][]).map(([prop, action]) => {
+      const tool = actionToolName(config.name, prop);
+      const callback = async (...callbackArgs: unknown[]) => {
+        try {
+          const result = await host?.callServerTool({ name: tool, arguments: action.args(...callbackArgs) });
+          if (result?.isError) throw new Error(textOf(result.content) || "the server refused the call");
+          setProps((current) => ({ ...current, ...(result?.structuredContent as object | undefined) }));
+          setActionError(null);
+        } catch (thrown) {
+          setActionError(`The ${prop} action failed: ${(thrown as Error).message ?? String(thrown)}`);
+        }
+      };
+      return [prop, callback] as const;
+    });
+    return Object.fromEntries(entries);
+  }, [config, host]);
+
   if (error) return <p role="alert">Could not connect to the host: {error.message}</p>;
   if (propsError) {
     return (
@@ -37,5 +58,19 @@ function View({ app: { component: Component, config } }: { app: AppDefinition })
     );
   }
   if (!host || !props) return null;
-  return <Component {...props} />;
+  return (
+    <>
+      {actionError && <p role="alert">{actionError}</p>}
+      <Component {...props} {...callbacks} />
+    </>
+  );
+}
+
+function textOf(content: unknown): string {
+  return Array.isArray(content)
+    ? content
+        .map((block) => (block?.type === "text" ? block.text : ""))
+        .join(" ")
+        .trim()
+    : "";
 }

@@ -181,14 +181,16 @@ actions: {
 | `message` | Posts a chat message as the user. `context`, if given, is sent to the model first so it knows what the View shows | Nothing |
 | `context` | Updates what the model knows about the View, without a message | Nothing |
 
-A `tool` action's handler returns `data`; it is merged into the component's props, so the View updates:
+A `tool` action's handler returns `data`; it is merged into the component's props, so the View updates. The server refuses a call whose arguments do not match `input`, and the handler runs on every call, from any client: authorize the user there, because the tool is only hidden from the model, not protected.
+
+The action's props are left out of `props`: the View supplies them.
 
 ```ts
 orders: {
   open: /* … */,
   actions: {
     onAddNote: async ({ orderId, text }, ctx) => {
-      await db.notes.add(ctx.userId, orderId, text);
+      await db.notes.add(userOf(ctx.authInfo), orderId, text);
       return { data: { lastNote: text } };
     },
   },
