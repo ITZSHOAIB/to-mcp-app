@@ -79,12 +79,14 @@ async function buildApps(options: McpAppsOptions, config: ResolvedConfig, base: 
     seen.set(app.config.name, rel(root, file));
   }
 
+  // Build every View before touching outDir, so a failed build leaves the previous one intact.
+  const views: { app: AppDefinition; html: string }[] = [];
+  for (const { file, app } of apps) views.push({ app, html: await buildView(file, app.config.name, root, base) });
+
   await mkdir(outDir, { recursive: true });
   await removePreviousOutput(outDir);
-
   const manifest: Manifest = { version: MANIFEST_VERSION, apps: [] };
-  for (const { file, app } of apps) {
-    const html = await buildView(file, app.config.name, root, base);
+  for (const { app, html } of views) {
     await writeFile(join(outDir, `${app.config.name}.html`), html);
     manifest.apps.push(manifestEntry(app));
   }

@@ -40,6 +40,16 @@ describe("mcpApps build", () => {
     await expect(readFile(join(outDir, "old.html"), "utf8")).rejects.toThrow(/ENOENT/);
   });
 
+  it("leaves the previous build intact when a View fails to build", async () => {
+    const outDir = await buildFixture("basic");
+    await expect(buildFixture("missing-style", outDir)).rejects.toThrow(/missing\.css/);
+
+    const manifest = JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8"));
+    for (const app of manifest.apps) {
+      await expect(readFile(join(outDir, app.html), "utf8")).resolves.toContain("<!doctype html>");
+    }
+  });
+
   it("fails the build, naming the file, when an app config crashes on import", async () => {
     await expect(buildFixture("broken")).rejects.toThrow(/broken\.app\.tsx[\s\S]*window/);
   });
