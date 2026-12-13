@@ -12,15 +12,30 @@ export function mountApp(app: AppDefinition) {
 
 function View({ app: { component: Component, config } }: { app: AppDefinition }) {
   const [props, setProps] = useState<object | null>(null);
+  const [propsError, setPropsError] = useState<string | null>(null);
   const { app: host, error } = useApp({
     appInfo: { name: config.name, version: "0.0.0" },
     capabilities: {},
     onAppCreated: (created) => {
-      created.ontoolresult = (result) => setProps(config.props(result.structuredContent ?? {}));
+      created.ontoolresult = (result) => {
+        try {
+          setProps(config.props(result.structuredContent ?? {}));
+          setPropsError(null);
+        } catch (thrown) {
+          setPropsError((thrown as Error).message ?? String(thrown));
+        }
+      };
     },
   });
 
   if (error) return <p role="alert">Could not connect to the host: {error.message}</p>;
+  if (propsError) {
+    return (
+      <p role="alert">
+        The {config.name} app's props function failed on the open tool's data: {propsError}
+      </p>
+    );
+  }
   if (!host || !props) return null;
   return <Component {...props} />;
 }
