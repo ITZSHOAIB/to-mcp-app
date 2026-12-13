@@ -1,9 +1,10 @@
 // mountApp(): runs an app definition as a View. The build's generated entry calls it;
 // app configs never do.
 import { useApp } from "@modelcontextprotocol/ext-apps/react";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { actionToolName } from "../manifest/manifest.contract.js";
+import { useHostTheme } from "../theme/theme.client.js";
 import type { AppDefinition, ToolAction } from "./app.contract.js";
 
 export function mountApp(app: AppDefinition) {
@@ -29,6 +30,7 @@ function View({ app: { component: Component, config } }: { app: AppDefinition })
       };
     },
   });
+  useHostTheme(host, config.theme !== false);
 
   // Each tool action replaces its callback prop; the result's data is merged into the props.
   const callbacks = useMemo(() => {
@@ -58,10 +60,13 @@ function View({ app: { component: Component, config } }: { app: AppDefinition })
     );
   }
   if (!host || !props) return null;
+  const Wrapper = config.wrapper ?? Fragment;
   return (
     <>
       {actionError && <p role="alert">{actionError}</p>}
-      <Component {...props} {...callbacks} />
+      <Wrapper>
+        <Component {...props} {...callbacks} />
+      </Wrapper>
     </>
   );
 }

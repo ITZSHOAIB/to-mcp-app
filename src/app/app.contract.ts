@@ -1,6 +1,6 @@
 // toMcpApp(): describes an app. It only returns a definition and never touches the DOM,
 // so the build can import an app config in Node to write the manifest (ADR 0004).
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { ZodObject } from "zod";
 
 /** The names of the props that are callbacks. */
@@ -18,6 +18,10 @@ export type AppConfig<P, D, A extends string = string> = {
   props: (data: D) => Omit<P, A>;
   /** Callback props of the component, each wired to an app-only tool. Their props are not part of `props`. */
   actions?: { [Prop in A]: ToolAction };
+  /** Providers the component needs (store, query client, memory router). Wraps it inside the View. */
+  wrapper?: ComponentType<{ children: ReactNode }>;
+  /** `false` keeps the component's own styles: no host theme, shadcn variables or host fonts. */
+  theme?: false;
 };
 
 /** Calls the app-only tool `<app>__<prop>`; its result's `data` is merged into the props. */

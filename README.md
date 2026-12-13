@@ -155,6 +155,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
 Use a memory router: links work inside the View, but can't navigate to other pages of your site.
 
+### Theme
+
+The View follows the host's light or dark theme and fonts. Host colors, borders and radius are mapped onto shadcn's variables (`--background`, `--foreground`, `--primary`, `--muted`, `--border`, `--ring`, `--radius` and the rest), and the `dark` class is set on `<html>`, so shadcn and Tailwind components look native without changes. Variables the host doesn't send keep your own values. Set `theme: false` to keep your component's own styles.
+
 ## Actions
 
 An action maps a callback prop of your component to something the host does:
