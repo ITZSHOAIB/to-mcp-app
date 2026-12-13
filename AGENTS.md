@@ -16,6 +16,12 @@ to-mcp-app runs existing React components as MCP Apps, unchanged. Use the words 
 - Reach for a maintained library before writing anything complex, and pin 0.x libraries exactly.
 - Keep the three entry points apart: browser code never imports server or Vite code, and server code never imports React.
 
+## Running checks
+
+- Run pnpm through corepack (`corepack pnpm <script>`): it uses the version pinned in `package.json`, whatever `pnpm` is on the PATH.
+- CI's `Checks / Required` job is the merge gate; the scripts in `package.json` are what it runs.
+- `pnpm e2e` drives Playwright's Chromium. Where that browser can't be installed, set `E2E_BROWSER_CHANNEL` to an installed one (for example `msedge`).
+
 ## Security invariants
 
 Each one has a test. A change that weakens one needs a superseding ADR first. These move to `src/bridge/AGENTS.md` once that folder exists.
