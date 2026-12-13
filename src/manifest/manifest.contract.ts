@@ -1,0 +1,40 @@
+// The manifest the build writes and the server reads, so the server never imports an app (ADR 0004).
+
+export const MANIFEST_VERSION = 1;
+export const MANIFEST_FILE = "manifest.json";
+
+export type ManifestApp = {
+  name: string;
+  description: string;
+  /** View file name, relative to the build folder. */
+  html: string;
+  /** JSON Schema of the open tool's arguments. */
+  inputSchema: Record<string, unknown>;
+};
+
+export type Manifest = { version: typeof MANIFEST_VERSION; apps: ManifestApp[] };
+
+export function parseManifest(value: unknown): Manifest {
+  const fail = (why: string): never => {
+    throw new Error(`to-mcp-app: invalid manifest: ${why}.`);
+  };
+  const manifest = value as Partial<Manifest> | null;
+  if (typeof manifest !== "object" || manifest === null) return fail("not an object");
+  if (manifest.version !== MANIFEST_VERSION) {
+    return fail(`it is version ${String(manifest.version)}, this server reads version ${MANIFEST_VERSION}; rebuild it`);
+  }
+  if (!Array.isArray(manifest.apps)) return fail("no apps list");
+
+  const names = new Set<string>();
+  for (const app of manifest.apps) {
+    if (typeof app?.name !== "string" || typeof app.description !== "string") return fail("an app lacks a name");
+    if (typeof app.html !== "string" || !/^[\w.-]+\.html$/.test(app.html) || app.html.startsWith(".")) {
+      return fail(`app "${app.name}" has an html path outside the build folder`);
+    }
+    if (typeof app.inputSchema !== "object" || app.inputSchema === null)
+      return fail(`app "${app.name}" lacks a schema`);
+    if (names.has(app.name)) return fail(`app "${app.name}" appears twice`);
+    names.add(app.name);
+  }
+  return manifest as Manifest;
+}
