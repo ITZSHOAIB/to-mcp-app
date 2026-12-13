@@ -68,3 +68,23 @@ it("exposes the input schema on the open tool and hands only matching arguments 
   expect(String(refused?.message ?? JSON.stringify(refused))).toMatch(/status/);
   expect(seen).toHaveLength(1);
 });
+
+it("drops unlisted keys at every depth, and keeps the keys a catchall schema allows", async () => {
+  const seen: Record<string, unknown>[] = [];
+  const record: AppHandlers = {
+    open: (args) => {
+      seen.push(args);
+      return { text: "ok" };
+    },
+  };
+  const client = await serve("input-shapes", { nested: record, loose: record });
+
+  await client.callTool({
+    name: "nested",
+    arguments: { filter: { status: "open", extra: 1 }, tags: [{ id: "a", extra: 2 }], top: 3 },
+  });
+  expect(seen.pop()).toEqual({ filter: { status: "open" }, tags: [{ id: "a" }] });
+
+  await client.callTool({ name: "loose", arguments: { a: "x", b: "y" } });
+  expect(seen.pop()).toEqual({ a: "x", b: "y" });
+});

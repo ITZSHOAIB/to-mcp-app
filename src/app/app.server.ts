@@ -125,11 +125,26 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
   }
 }
 
-/** Drops the keys the schema does not list, as zod would, so a handler never sees what its type hides. */
+type Schema = { type?: unknown; properties?: Record<string, Schema>; items?: Schema; additionalProperties?: unknown };
+
+/**
+ * Drops the keys a schema does not list, at every depth, as zod's parse would, so a handler never sees what its
+ * type hides. A schema that allows additional properties (a zod catchall) keeps them.
+ */
 function known(args: Record<string, unknown> | undefined, schema: Record<string, unknown>): Record<string, unknown> {
+  return (strip(args ?? {}, schema as Schema) as Record<string, unknown>) ?? {};
+}
+
+function strip(value: unknown, schema: Schema): unknown {
+  if (Array.isArray(value)) return schema.items ? value.map((item) => strip(item, schema.items as Schema)) : value;
+  if (typeof value !== "object" || value === null || typeof schema.properties !== "object") return value;
   const properties = schema.properties;
-  if (typeof properties !== "object" || properties === null) return args ?? {};
-  return Object.fromEntries(Object.entries(args ?? {}).filter(([key]) => Object.hasOwn(properties, key)));
+  const open = schema.additionalProperties !== undefined && schema.additionalProperties !== false;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => open || Object.hasOwn(properties, key))
+      .map(([key, item]) => [key, Object.hasOwn(properties, key) ? strip(item, properties[key] as Schema) : item]),
+  );
 }
 
 function loadManifest(dir: string): Manifest {
