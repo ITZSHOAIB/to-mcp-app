@@ -19,7 +19,13 @@ import {
 } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
 import { type AppDefinition, isAppDefinition } from "../app/app.contract.js";
-import { MANIFEST_FILE, MANIFEST_VERSION, type Manifest, type ManifestApp } from "./manifest.contract.js";
+import {
+  actionToolName,
+  MANIFEST_FILE,
+  MANIFEST_VERSION,
+  type Manifest,
+  type ManifestApp,
+} from "./manifest.contract.js";
 
 export type McpAppsOptions = {
   /** Glob of app config files, relative to the Vite root. */
@@ -114,7 +120,10 @@ function manifestEntry(app: AppDefinition): ManifestApp {
     description: app.config.description,
     html: `${app.config.name}.html`,
     inputSchema: { type: "object", properties: {} },
-    actions: Object.keys(app.config.actions ?? {}).map((prop) => ({ prop, tool: `${app.config.name}__${prop}` })),
+    actions: Object.keys(app.config.actions ?? {}).map((prop) => ({
+      prop,
+      tool: actionToolName(app.config.name, prop),
+    })),
   };
 }
 

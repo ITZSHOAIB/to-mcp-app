@@ -17,8 +17,10 @@ export type AppHandlers = {
    * One handler per tool action, by prop name. Each runs on every call to its app-only tool, from any
    * client: authorize the user here, because the tool's visibility only hides it from the model.
    */
-  actions?: Record<string, (args: Record<string, unknown>, ctx: ActionContext) => Promise<ActionResult> | ActionResult>;
+  actions?: Record<string, ActionHandler>;
 };
+
+export type ActionHandler = (args: Record<string, unknown>, ctx: ActionContext) => Promise<ActionResult> | ActionResult;
 
 export type ActionContext = { authInfo: AuthInfo | undefined };
 
@@ -48,7 +50,7 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
   for (const app of manifest.apps) {
     const handlers = options.apps[app.name]?.actions ?? {};
     for (const { prop } of app.actions) {
-      if (!handlers[prop]) {
+      if (!Object.hasOwn(handlers, prop)) {
         throw new Error(
           `to-mcp-app: app "${app.name}" has the action "${prop}" but registerApps has no action handler for it.`,
         );
@@ -73,6 +75,7 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
 
   for (const app of manifest.apps) {
     const handlers = options.apps[app.name] as AppHandlers;
+    const actionHandlers = handlers.actions ?? {};
     const uri = `ui://${app.name}/view.html`;
     const file = join(dir, app.html);
 
@@ -101,9 +104,7 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
     );
 
     for (const { prop, tool } of app.actions) {
-      const run = (handlers.actions as NonNullable<AppHandlers["actions"]>)[prop] as NonNullable<
-        AppHandlers["actions"]
-      >[string];
+      const run = actionHandlers[prop] as ActionHandler;
       registerAppTool(
         server,
         tool,

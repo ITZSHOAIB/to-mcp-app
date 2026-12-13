@@ -14,6 +14,9 @@ export type ManifestApp = {
   actions: ManifestAction[];
 };
 
+/** The app-only tool of a tool action. */
+export const actionToolName = (app: string, prop: string) => `${app}__${prop}`;
+
 export type ManifestAction = { prop: string; tool: string };
 
 export type Manifest = { version: typeof MANIFEST_VERSION; apps: ManifestApp[] };
@@ -30,6 +33,7 @@ export function parseManifest(value: unknown): Manifest {
   if (!Array.isArray(manifest.apps)) return fail("no apps list");
 
   const names = new Set<string>();
+  const tools = new Set<string>();
   for (const app of manifest.apps) {
     if (typeof app?.name !== "string" || typeof app.description !== "string") return fail("an app lacks a name");
     if (typeof app.html !== "string" || !/^[\w.-]+\.html$/.test(app.html) || app.html.startsWith(".")) {
@@ -39,9 +43,13 @@ export function parseManifest(value: unknown): Manifest {
       return fail(`app "${app.name}" lacks a schema`);
     if (!Array.isArray(app.actions)) return fail(`app "${app.name}" lacks an actions list`);
     for (const action of app.actions) {
-      if (typeof action?.prop !== "string" || action.tool !== `${app.name}__${action.prop}`) {
+      if (typeof action?.prop !== "string" || action.tool !== actionToolName(app.name, action.prop)) {
         return fail(`app "${app.name}" has an action whose tool is not "${app.name}__<prop>"`);
       }
+    }
+    for (const tool of [app.name, ...app.actions.map((action) => action.tool)]) {
+      if (tools.has(tool)) return fail(`the tool name "${tool}" is used twice; rename an app or an action`);
+      tools.add(tool);
     }
     if (names.has(app.name)) return fail(`app "${app.name}" appears twice`);
     names.add(app.name);

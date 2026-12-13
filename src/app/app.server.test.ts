@@ -131,6 +131,30 @@ describe("registerApps", () => {
     expect(() => registerApps(server, { dir, apps: { greeting: noActions } })).toThrow(/"onRename".*no action handler/);
   });
 
+  it("fails when a handler is missing for an action named like an Object.prototype member", async () => {
+    const proto = await mkdtemp(join(tmpdir(), "to-mcp-app-proto-"));
+    await writeFile(join(proto, "greeting.html"), html);
+    await writeFile(
+      join(proto, "manifest.json"),
+      JSON.stringify({
+        version: 2,
+        apps: [
+          {
+            name: "greeting",
+            description: "x",
+            html: "greeting.html",
+            inputSchema: {},
+            actions: [{ prop: "constructor", tool: "greeting__constructor" }],
+          },
+        ],
+      }),
+    );
+    const server = new McpServer({ name: "test", version: "0.0.0" });
+    expect(() => registerApps(server, { dir: proto, apps: { greeting: noActions } })).toThrow(
+      /"constructor".*no action handler/,
+    );
+  });
+
   it("fails when an action handler is not in the manifest", () => {
     const server = new McpServer({ name: "test", version: "0.0.0" });
     const extra: AppHandlers = { open, actions: { onRename: async () => ({}), onDelete: async () => ({}) } };

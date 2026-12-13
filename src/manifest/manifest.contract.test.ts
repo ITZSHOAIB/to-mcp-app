@@ -33,6 +33,10 @@ describe("parseManifest", () => {
       "an action whose tool is not <app>__<prop>",
       { version: MANIFEST_VERSION, apps: [{ ...app, actions: [{ prop: "onAdd", tool: "other" }] }] },
     ],
+    [
+      "tool names that collide",
+      { version: MANIFEST_VERSION, apps: [app, { ...app, name: "greeting__onAdd", actions: [] }] },
+    ],
     ["duplicate app names", { version: MANIFEST_VERSION, apps: [app, app] }],
   ])("rejects %s", (_, value) => {
     expect(() => parseManifest(value)).toThrow(/manifest/);

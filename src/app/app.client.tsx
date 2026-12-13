@@ -3,6 +3,7 @@
 import { useApp } from "@modelcontextprotocol/ext-apps/react";
 import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { actionToolName } from "../manifest/manifest.contract.js";
 import type { AppDefinition, ToolAction } from "./app.contract.js";
 
 export function mountApp(app: AppDefinition) {
@@ -32,7 +33,7 @@ function View({ app: { component: Component, config } }: { app: AppDefinition })
   // Each tool action replaces its callback prop; the result's data is merged into the props.
   const callbacks = useMemo(() => {
     const entries = (Object.entries(config.actions ?? {}) as [string, ToolAction][]).map(([prop, action]) => {
-      const tool = `${config.name}__${prop}`;
+      const tool = actionToolName(config.name, prop);
       const callback = async (...callbackArgs: unknown[]) => {
         try {
           const result = await host?.callServerTool({ name: tool, arguments: action.args(...callbackArgs) });
