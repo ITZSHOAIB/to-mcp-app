@@ -82,9 +82,15 @@ describe("mcpApps build", () => {
   });
 
   it("resolves import.meta.env at build time", async () => {
-    const html = await readFile(join(await buildFixture("assets"), "brand.html"), "utf8");
-    expect(html).toContain("Hello from env");
-    expect(html).not.toContain("import.meta.env");
+    // Vite reads VITE_* variables from the environment of the build, like it does from .env files.
+    process.env.VITE_GREETING = "Hello from env";
+    try {
+      const html = await readFile(join(await buildFixture("assets"), "brand.html"), "utf8");
+      expect(html).toContain("Hello from env");
+      expect(html).not.toContain("import.meta.env");
+    } finally {
+      delete process.env.VITE_GREETING;
+    }
   });
 
   it("takes process.env values from Vite's define, like any other build-time constant", async () => {
