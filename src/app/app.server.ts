@@ -23,9 +23,8 @@ export type RegisterAppsOptions = {
   apps: Record<string, AppHandlers>;
 };
 
-const manifests = new Map<string, Manifest>();
-const views = new Map<string, Promise<string>>();
-
+// Nothing is cached: the manifest is read on each registerApps call and a View on each
+// resource read, so a rebuild into the same folder is served without a restart.
 export function registerApps(server: McpServer, options: RegisterAppsOptions) {
   const dir = resolve(options.dir);
   const manifest = loadManifest(dir);
@@ -50,7 +49,7 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
     const file = join(dir, app.html);
 
     registerAppResource(server, app.name, uri, { mimeType: RESOURCE_MIME_TYPE }, async () => ({
-      contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: await readView(file), _meta: { ui: { csp: {} } } }],
+      contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: await readFile(file, "utf8"), _meta: { ui: { csp: {} } } }],
     }));
 
     registerAppTool(
@@ -76,8 +75,6 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
 }
 
 function loadManifest(dir: string): Manifest {
-  const cached = manifests.get(dir);
-  if (cached) return cached;
   const path = join(dir, MANIFEST_FILE);
   let raw: string;
   try {
@@ -85,17 +82,5 @@ function loadManifest(dir: string): Manifest {
   } catch {
     throw new Error(`to-mcp-app: no ${MANIFEST_FILE} in ${dir}. Run the build with mcpApps() first.`);
   }
-  const manifest = parseManifest(JSON.parse(raw));
-  manifests.set(dir, manifest);
-  return manifest;
-}
-
-function readView(file: string): Promise<string> {
-  let view = views.get(file);
-  if (!view) {
-    view = readFile(file, "utf8");
-    views.set(file, view);
-    view.catch(() => views.delete(file));
-  }
-  return view;
+  return parseManifest(JSON.parse(raw));
 }

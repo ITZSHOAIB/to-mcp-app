@@ -63,6 +63,36 @@ describe("registerApps", () => {
     expect(result.structuredContent).toEqual({ name: "Ada" });
   });
 
+  it("serves a rebuild of the same folder without a restart", async () => {
+    const rebuilt = await mkdtemp(join(tmpdir(), "to-mcp-app-rebuild-"));
+    const writeBuild = async (description: string, view: string) => {
+      await writeFile(join(rebuilt, "greeting.html"), view);
+      await writeFile(
+        join(rebuilt, "manifest.json"),
+        JSON.stringify({
+          version: 1,
+          apps: [{ name: "greeting", description, html: "greeting.html", inputSchema: {} }],
+        }),
+      );
+    };
+    const serve = async () => {
+      const server = new McpServer({ name: "test", version: "0.0.0" });
+      registerApps(server, { dir: rebuilt, apps: { greeting } });
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      await server.connect(serverTransport);
+      const client = new Client({ name: "test-client", version: "0.0.0" });
+      await client.connect(clientTransport);
+      const { tools } = await client.listTools();
+      const { contents } = await client.readResource({ uri: "ui://greeting/view.html" });
+      return { description: tools[0]?.description, html: (contents[0] as { text: string }).text };
+    };
+
+    await writeBuild("First build.", "<p>first</p>");
+    expect(await serve()).toEqual({ description: "First build.", html: "<p>first</p>" });
+    await writeBuild("Second build.", "<p>second</p>");
+    expect(await serve()).toEqual({ description: "Second build.", html: "<p>second</p>" });
+  });
+
   it("fails when the manifest has an app with no handler", () => {
     const server = new McpServer({ name: "test", version: "0.0.0" });
     expect(() => registerApps(server, { dir, apps: {} })).toThrow(/"greeting".*no handler/);
