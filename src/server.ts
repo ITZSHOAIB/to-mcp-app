@@ -1,4 +1,6 @@
 // Node entry: what an MCP server imports.
+
+export type { OpenArgs } from "./app/app.contract.js";
 export {
   type ActionContext,
   type ActionResult,

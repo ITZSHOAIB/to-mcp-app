@@ -10,9 +10,9 @@ import { MANIFEST_FILE, type Manifest, parseManifest } from "../manifest/manifes
 
 export type OpenContext = { authInfo: AuthInfo | undefined };
 
-export type AppHandlers = {
+export type AppHandlers<Args extends Record<string, unknown> = Record<string, unknown>> = {
   /** Runs when the model opens the View. `text` goes to the model, `data` to the View's props. */
-  open: (args: Record<string, unknown>, ctx: OpenContext) => Promise<OpenResult> | OpenResult;
+  open(args: Args, ctx: OpenContext): Promise<OpenResult> | OpenResult;
   /**
    * One handler per tool action, by prop name. Each runs on every call to its app-only tool, from any
    * client: authorize the user here, because the tool's visibility only hides it from the model.

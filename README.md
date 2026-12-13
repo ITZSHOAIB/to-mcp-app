@@ -129,7 +129,7 @@ Add your server as a custom connector in Claude, or as a custom MCP server in Ch
 |---|---|---|
 | `name` | yes | App name, `snake_case`. Also the open tool's name |
 | `description` | yes | Tells the model when to open this View |
-| `input` | no | zod schema of the open tool's arguments |
+| `input` | no | zod schema of the open tool's arguments. The server refuses a call that does not match it, and types your `open` handler: `AppHandlers<OpenArgs<typeof app>>` |
 | `props` | yes | Turns the open tool's `data` into the component's props |
 | `wrapper` | no | Providers the component needs (store, query client, router, theme, i18n) |
 | `actions` | no | Callback props, see [Actions](#actions) |

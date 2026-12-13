@@ -2,8 +2,9 @@
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
 import { expect, it } from "vitest";
-import { registerApps } from "../src/server.js";
+import { type AppHandlers, type OpenArgs, registerApps } from "../src/server.js";
 import { buildFixture } from "./build-fixture.js";
+import type orders from "./fixtures/input/orders.app.js";
 
 async function serve(fixture: string, apps: Parameters<typeof registerApps>[1]["apps"]) {
   const server = new McpServer({ name: "e2e", version: "0.0.0" });
@@ -28,16 +29,27 @@ it("registers every app of one build as its own open tool and View", async () =>
   expect((await client.callTool({ name: "beta", arguments: {} })).structuredContent).toEqual({ n: "b" });
 });
 
+it("types the open handler's arguments from the app's input schema", () => {
+  const handlers: AppHandlers<OpenArgs<typeof orders>> = {
+    open: (args) => {
+      const status: "open" | "shipped" = args.status;
+      // @ts-expect-error the input schema has no such field
+      args.nope;
+      return { text: status };
+    },
+  };
+  expect(handlers.open).toBeTypeOf("function");
+});
+
 it("exposes the input schema on the open tool and hands only matching arguments to the handler", async () => {
   const seen: unknown[] = [];
-  const client = await serve("input", {
-    orders: {
-      open: (args) => {
-        seen.push(args);
-        return { text: "ok", data: { status: String(args.status) } };
-      },
+  const typed: AppHandlers<OpenArgs<typeof orders>> = {
+    open: (args) => {
+      seen.push(args);
+      return { text: "ok", data: { status: args.status } };
     },
-  });
+  };
+  const client = await serve("input", { orders: typed });
   const { tools } = await client.listTools();
   expect(tools[0]?.inputSchema).toMatchObject({
     required: ["status"],
