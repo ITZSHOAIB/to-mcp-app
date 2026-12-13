@@ -2,8 +2,8 @@
 // App configs are loaded in Node to read their config, then each is built for the browser
 // in its own build with the user's own plugins, aliases and CSS pipeline (ADR 0004, 0005).
 import { existsSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { glob } from "tinyglobby";
 import {
@@ -79,8 +79,8 @@ async function buildApps(options: McpAppsOptions, config: ResolvedConfig, base: 
     seen.set(app.config.name, rel(root, file));
   }
 
-  if (isInside(root, outDir)) await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
+  await removePreviousOutput(outDir);
 
   const manifest: Manifest = { version: MANIFEST_VERSION, apps: [] };
   for (const { file, app } of apps) {
@@ -89,6 +89,21 @@ async function buildApps(options: McpAppsOptions, config: ResolvedConfig, base: 
     manifest.apps.push(manifestEntry(app));
   }
   await writeFile(join(outDir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+/** Deletes only the Views the previous manifest lists, so other files in the folder are never touched. */
+async function removePreviousOutput(outDir: string) {
+  let previous: { apps?: { html?: unknown }[] };
+  try {
+    previous = JSON.parse(await readFile(join(outDir, MANIFEST_FILE), "utf8"));
+  } catch {
+    return;
+  }
+  for (const app of Array.isArray(previous.apps) ? previous.apps : []) {
+    if (typeof app?.html === "string" && /^[\w-][\w.-]*\.html$/.test(app.html)) {
+      await rm(join(outDir, app.html), { force: true });
+    }
+  }
 }
 
 function manifestEntry(app: AppDefinition): ManifestApp {
@@ -195,8 +210,3 @@ async function nested<T>(run: () => Promise<T>): Promise<T> {
 }
 
 const rel = (root: string, file: string) => normalizePath(relative(root, file));
-
-function isInside(root: string, dir: string) {
-  const path = relative(root, dir);
-  return path !== "" && !path.startsWith("..") && !isAbsolute(path);
-}

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildFixture } from "./build-fixture.js";
@@ -27,6 +27,17 @@ describe("mcpApps build", () => {
         },
       ],
     });
+  });
+
+  it("replaces only its own earlier output, never other files in the output folder", async () => {
+    const outDir = await buildFixture("basic");
+    await writeFile(join(outDir, "keep-me.txt"), "not ours");
+    await writeFile(join(outDir, "manifest.json"), JSON.stringify({ version: 1, apps: [{ html: "old.html" }] }));
+    await writeFile(join(outDir, "old.html"), "stale");
+
+    await buildFixture("basic", outDir);
+    expect(await readFile(join(outDir, "keep-me.txt"), "utf8")).toBe("not ours");
+    await expect(readFile(join(outDir, "old.html"), "utf8")).rejects.toThrow(/ENOENT/);
   });
 
   it("fails the build, naming the file, when an app config crashes on import", async () => {

@@ -8,8 +8,8 @@ import react from "@vitejs/plugin-react";
 import { build } from "vite";
 import { mcpApps } from "../src/vite.js";
 
-export async function buildFixture(fixture: string): Promise<string> {
-  const outDir = await mkdtemp(join(tmpdir(), `to-mcp-app-${fixture}-`));
+export async function buildFixture(fixture: string, into?: string): Promise<string> {
+  const outDir = into ?? (await mkdtemp(join(tmpdir(), `to-mcp-app-${fixture}-`)));
   await build({
     root: fileURLToPath(new URL(`./fixtures/${fixture}`, import.meta.url)),
     configFile: false,
