@@ -304,7 +304,7 @@ Your component runs as an ordinary React app inside the host, so how complex it 
 | Store, query client, i18n or theme providers from your app's root | Declare them in the wrapper |
 | Router hooks (`useNavigate`, `useParams`) | Works with a memory router in the wrapper; links stay inside the View |
 | Your app's auth context ("current user") | Fill it in the wrapper from `data` or a bridged route |
-| `import.meta.env` / `process.env` | Supplied at build time |
+| `import.meta.env` / `process.env` | Supplied at build time: `import.meta.env` from your `.env` files, `process.env.X` through your Vite `define` |
 | Relative image and font URLs | Inlined by the build |
 | GraphQL (`POST /graphql`) | Not yet decided; see the open question in the PRD |
 | WebSockets, SSE, subscriptions | Direct fetch only |

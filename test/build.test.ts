@@ -72,6 +72,11 @@ describe("mcpApps build", () => {
     const markup = html.replace(/(<script\b[^>]*>)[\s\S]*?(<\/script>)/g, "$1$2");
     expect(html).toMatch(/data:image\/png;base64,/);
     expect(html).toMatch(/data:font\/woff2;base64,/);
+    // Decoded, the font is still the file on disk: nothing was altered on the way in.
+    const font = /data:font\/woff2;base64,([A-Za-z0-9+/=]+)/.exec(html)?.[1] ?? "";
+    expect(Buffer.from(font, "base64")).toEqual(
+      await readFile(new URL("./fixtures/assets/brand.woff2", import.meta.url)),
+    );
     expect(html).not.toMatch(/logo\.png|brand\.woff2/);
     expect(markup).not.toMatch(/<link\b/);
   });
@@ -80,6 +85,24 @@ describe("mcpApps build", () => {
     const html = await readFile(join(await buildFixture("assets"), "brand.html"), "utf8");
     expect(html).toContain("Hello from env");
     expect(html).not.toContain("import.meta.env");
+  });
+
+  it("takes process.env values from Vite's define, like any other build-time constant", async () => {
+    const outDir = await buildFixture("env", undefined, { define: { "process.env.API_NAME": '"acme"' } });
+    const html = await readFile(join(outDir, "env.html"), "utf8");
+    expect(html).toContain("acme");
+    expect(html).not.toContain("process.env.API_NAME");
+  });
+
+  it("names the file and the cause when an import cannot be resolved, without blaming window", async () => {
+    const error = await buildFixture("bad-import").catch((e: Error) => e);
+    expect(String((error as Error).message)).toMatch(/gone\.app\.tsx[\s\S]*does-not-exist/);
+    expect(String((error as Error).message)).not.toMatch(/window or document/);
+  });
+
+  it("names the file and the cause when an input schema cannot become JSON Schema", async () => {
+    const error = await buildFixture("bad-input").catch((e: Error) => e);
+    expect(String((error as Error).message)).toMatch(/dates\.app\.tsx[\s\S]*input[\s\S]*Date/i);
   });
 
   it("replaces only its own earlier output, never other files in the output folder", async () => {

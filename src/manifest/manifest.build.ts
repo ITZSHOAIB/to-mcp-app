@@ -87,15 +87,18 @@ async function buildApps(options: McpAppsOptions, config: ResolvedConfig, base: 
   }
 
   // Build every View before touching outDir, so a failed build leaves the previous one intact.
-  const views: { app: AppDefinition; html: string }[] = [];
-  for (const { file, app } of apps) views.push({ app, html: await buildView(file, app.config.name, root, base) });
+  const views: { app: AppDefinition; entry: ManifestApp; html: string }[] = [];
+  for (const { file, app } of apps) {
+    const entry = manifestEntryOf(app, rel(root, file));
+    views.push({ app, entry, html: await buildView(file, app.config.name, root, base) });
+  }
 
   await mkdir(outDir, { recursive: true });
   await removePreviousOutput(outDir);
   const manifest: Manifest = { version: MANIFEST_VERSION, apps: [] };
-  for (const { app, html } of views) {
+  for (const { app, entry, html } of views) {
     await writeFile(join(outDir, `${app.config.name}.html`), html);
-    manifest.apps.push(manifestEntry(app));
+    manifest.apps.push(entry);
   }
   await writeFile(join(outDir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
 }
@@ -112,6 +115,20 @@ async function removePreviousOutput(outDir: string) {
     if (typeof app?.html === "string" && /^[\w-][\w.-]*\.html$/.test(app.html)) {
       await rm(join(outDir, app.html), { force: true });
     }
+  }
+}
+
+/** The manifest entry of an app; a schema that cannot be written as JSON Schema fails naming the app's file. */
+function manifestEntryOf(app: AppDefinition, file: string): ManifestApp {
+  try {
+    return manifestEntry(app);
+  } catch (error) {
+    throw new Error(
+      `${NAME}: ${file} has an input schema that cannot go in the manifest: ${(error as Error).message}`,
+      {
+        cause: error,
+      },
+    );
   }
 }
 
@@ -160,10 +177,14 @@ async function loadApp(file: string, root: string, base: InlineConfig): Promise<
     const config = mergeConfig(base, { plugins: [stylesAsEmpty] });
     loaded = await nested(() => runnerImport<{ default?: unknown }>(file, config)).then((r) => r.module);
   } catch (error) {
+    const message = (error as Error).message;
+    const browserOnly = /\b(window|document|navigator|localStorage|sessionStorage|self)\b.*not defined/i.test(message);
     throw new Error(
-      `${NAME}: could not load ${rel(root, file)}: ${(error as Error).message}\n` +
-        "The build imports each app config in Node to read its config, so the config and the components it imports " +
-        "must not touch window or document when they load. Move that code into an effect or an event handler.",
+      `${NAME}: could not load ${rel(root, file)}: ${message}` +
+        (browserOnly
+          ? "\nThe build imports each app config in Node to read its config, so the config and the components it " +
+            "imports must not touch window or document when they load. Move that code into an effect or an event handler."
+          : ""),
       { cause: error },
     );
   }
