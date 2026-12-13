@@ -20,6 +20,7 @@ to-mcp-app runs existing React components as MCP Apps, unchanged. Use the words 
 
 - Run pnpm through corepack (`corepack pnpm <script>`): it uses the version pinned in `package.json`, whatever `pnpm` is on the PATH.
 - CI's `Checks / Required` job is the merge gate; the scripts in `package.json` are what it runs.
+- Agents never merge, push to `main`, use an admin bypass, or change the ruleset: open a PR and stop. The human merges every PR.
 - `pnpm e2e` drives Playwright's Chromium. Where that browser can't be installed, set `E2E_BROWSER_CHANNEL` to an installed one (for example `msedge`).
 
 ## Security invariants
