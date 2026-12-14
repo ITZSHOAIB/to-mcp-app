@@ -1,7 +1,7 @@
 // toMcpApp(): describes an app. It only returns a definition and never touches the DOM,
 // so the build can import an app config in Node to write the manifest (ADR 0004).
 import type { ComponentType, ReactNode } from "react";
-import type { ZodObject } from "zod";
+import type { input as ZodInput, ZodObject } from "zod";
 
 /** The names of the props that are callbacks. */
 export type CallbackProps<P> = {
@@ -9,11 +9,19 @@ export type CallbackProps<P> = {
 }[keyof P] &
   string;
 
-export type AppConfig<P, D, A extends string = string> = {
+export type AppConfig<P, D, A extends string = string, I extends ZodObject = ZodObject> = {
   /** App name in snake_case. Also the open tool's name. */
   name: string;
   /** Tells the model when to open this View. */
   description: string;
+  /**
+   * The shape of the open tool's arguments. The server reads it as JSON Schema from the manifest: it refuses wrong
+   * types, values outside an enum, missing required keys and broken lengths or patterns, and drops keys the schema does
+   * not list inside plain objects and arrays. Keys inside unions, intersections, records and nullable objects are
+   * passed through, and refinements and transforms are not run: check those in the `open` handler, and never spread
+   * the arguments into another request.
+   */
+  input?: I;
   /** Turns the open tool's `data` into the component's props. */
   props: (data: D) => Omit<P, A>;
   /** Callback props of the component, each wired to an app-only tool or the conversation. Not part of `props`. */
@@ -27,7 +35,7 @@ export type AppConfig<P, D, A extends string = string> = {
 /** Calls the app-only tool `<app>__<prop>`; its result's `data` is merged into the props. */
 export type ToolAction = {
   tool: {
-    /** The shape of the tool's arguments. The server refuses any call that does not match it. */
+    /** The shape of the tool's arguments, enforced as for the open tool's `input`: refinements and transforms are not run. */
     input: ZodObject;
   };
   /** Turns the callback's arguments into the tool's arguments. */
@@ -49,21 +57,30 @@ export function isToolAction(action: unknown): action is ToolAction {
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: the defaults let any app's definition stand in for "some app".
-export type AppDefinition<P = any, D = any> = {
+export type AppDefinition<P = any, D = any, Input = Record<string, unknown>> = {
   readonly [APP]: true;
+  /** Type only: what the open tool's arguments look like, so a server can type its `open` handler. */
+  readonly [INPUT]?: Input;
   readonly component: ComponentType<P>;
   // biome-ignore lint/suspicious/noExplicitAny: any set of action names.
   readonly config: AppConfig<P, D, any>;
 };
 
+declare const INPUT: unique symbol;
 const APP: unique symbol = Symbol.for("to-mcp-app.app") as never;
 const APP_NAME = /^[a-z][a-z0-9_]*$/;
 const ACTION_PROP = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-export function toMcpApp<P extends object, D = unknown, A extends CallbackProps<P> = never>(
-  component: ComponentType<P>,
-  config: AppConfig<P, D, A>,
-): AppDefinition<P, D> {
+/** The arguments of an app's open tool, from its `input` schema: `AppHandlers<OpenArgs<typeof app>>`. */
+// biome-ignore lint/suspicious/noExplicitAny: any app definition.
+export type OpenArgs<App extends AppDefinition<any, any, any>> = NonNullable<App[typeof INPUT]>;
+
+export function toMcpApp<
+  P extends object,
+  D = unknown,
+  A extends CallbackProps<P> = never,
+  I extends ZodObject = ZodObject,
+>(component: ComponentType<P>, config: AppConfig<P, D, A, I>): AppDefinition<P, D, ZodInput<I>> {
   if (!APP_NAME.test(config.name)) {
     throw new Error(`to-mcp-app: app name "${config.name}" must be snake_case, like "order_list".`);
   }

@@ -129,7 +129,7 @@ Add your server as a custom connector in Claude, or as a custom MCP server in Ch
 |---|---|---|
 | `name` | yes | App name, `snake_case`. Also the open tool's name |
 | `description` | yes | Tells the model when to open this View |
-| `input` | no | zod schema of the open tool's arguments |
+| `input` | no | zod schema of the open tool's arguments. The server refuses wrong types, enum values, missing keys and broken lengths or patterns, and drops keys the schema does not list inside plain objects and arrays (keys inside unions, intersections, records and nullable objects pass through). Refinements and transforms are not run: check them in the handler, and never spread the arguments into another request. Types your `open` handler: `AppHandlers<OpenArgs<typeof app>>` |
 | `props` | yes | Turns the open tool's `data` into the component's props |
 | `wrapper` | no | Providers the component needs (store, query client, router, theme, i18n) |
 | `actions` | no | Callback props, see [Actions](#actions) |
@@ -185,7 +185,7 @@ actions: {
 
 When a function returns both, the context is sent first and the message waits for the host to take it, so the model knows what the View shows before it answers. If the host refuses the context, the message isn't sent.
 
-A `tool` action's handler returns `data`; it is merged into the component's props, so the View updates. The server refuses a call whose arguments do not match `input`, and the handler runs on every call, from any client: authorize the user there, because the tool is only hidden from the model, not protected.
+A `tool` action's handler returns `data`; it is merged into the component's props, so the View updates. The server enforces `input` as it does for the open tool (same limits), and the handler runs on every call, from any client: authorize the user there, because the tool is only hidden from the model, not protected.
 
 The action's props are left out of `props`: the View supplies them.
 
@@ -304,7 +304,7 @@ Your component runs as an ordinary React app inside the host, so how complex it 
 | Store, query client, i18n or theme providers from your app's root | Declare them in the wrapper |
 | Router hooks (`useNavigate`, `useParams`) | Works with a memory router in the wrapper; links stay inside the View |
 | Your app's auth context ("current user") | Fill it in the wrapper from `data` or a bridged route |
-| `import.meta.env` / `process.env` | Supplied at build time |
+| `import.meta.env` / `process.env` | Supplied at build time: `import.meta.env` from your `.env` files, `process.env.X` through your Vite `define` |
 | Relative image and font URLs | Inlined by the build |
 | GraphQL (`POST /graphql`) | Not yet decided; see the open question in the PRD |
 | WebSockets, SSE, subscriptions | Direct fetch only |

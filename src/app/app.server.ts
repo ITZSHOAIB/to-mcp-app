@@ -10,9 +10,9 @@ import { MANIFEST_FILE, type Manifest, parseManifest } from "../manifest/manifes
 
 export type OpenContext = { authInfo: AuthInfo | undefined };
 
-export type AppHandlers = {
+export type AppHandlers<Args extends Record<string, unknown> = Record<string, unknown>> = {
   /** Runs when the model opens the View. `text` goes to the model, `data` to the View's props. */
-  open: (args: Record<string, unknown>, ctx: OpenContext) => Promise<OpenResult> | OpenResult;
+  open(args: Args, ctx: OpenContext): Promise<OpenResult> | OpenResult;
   /**
    * One handler per tool action, by prop name. Each runs on every call to its app-only tool, from any
    * client: authorize the user here, because the tool's visibility only hides it from the model.
@@ -92,7 +92,7 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
         _meta: { ui: { resourceUri: uri } },
       },
       async (args: Record<string, unknown>, ctx): Promise<CallToolResult> => {
-        const result = await handlers.open(args ?? {}, { authInfo: ctx.http?.authInfo });
+        const result = await handlers.open(known(args, app.inputSchema), { authInfo: ctx.http?.authInfo });
         if (typeof result?.text !== "string") {
           throw new Error(`to-mcp-app: the open handler of "${app.name}" must return { text, data? }.`);
         }
@@ -114,7 +114,7 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
           _meta: { ui: { resourceUri: uri, visibility: ["app"] } },
         },
         async (args: Record<string, unknown>, ctx): Promise<CallToolResult> => {
-          const result = await run(args ?? {}, { authInfo: ctx.http?.authInfo });
+          const result = await run(known(args, inputSchema), { authInfo: ctx.http?.authInfo });
           return {
             content: [{ type: "text", text: `${tool} done.` }],
             ...(result?.data === undefined ? {} : { structuredContent: result.data }),
@@ -123,6 +123,29 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
       );
     }
   }
+}
+
+type Schema = { type?: unknown; properties?: Record<string, Schema>; items?: Schema; additionalProperties?: unknown };
+
+/**
+ * Drops the keys a schema does not list inside plain objects and arrays, so a handler mostly sees what its type says.
+ * It is a convenience, not a guard: it follows only `properties` and `items`, so keys inside unions, intersections,
+ * records and nullable objects pass through. A schema that allows additional properties (a zod catchall) keeps them.
+ */
+function known(args: Record<string, unknown> | undefined, schema: Record<string, unknown>): Record<string, unknown> {
+  return (strip(args ?? {}, schema as Schema) as Record<string, unknown>) ?? {};
+}
+
+function strip(value: unknown, schema: Schema): unknown {
+  if (Array.isArray(value)) return schema.items ? value.map((item) => strip(item, schema.items as Schema)) : value;
+  if (typeof value !== "object" || value === null || typeof schema.properties !== "object") return value;
+  const properties = schema.properties;
+  const open = schema.additionalProperties !== undefined && schema.additionalProperties !== false;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => open || Object.hasOwn(properties, key))
+      .map(([key, item]) => [key, Object.hasOwn(properties, key) ? strip(item, properties[key] as Schema) : item]),
+  );
 }
 
 function loadManifest(dir: string): Manifest {
