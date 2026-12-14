@@ -155,6 +155,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
 Use a memory router: links work inside the View, but can't navigate to other pages of your site.
 
+### Theme
+
+The View follows the host's light or dark theme and fonts. Host colors, borders and radius are mapped onto shadcn's variables (`--background`, `--foreground`, `--primary`, `--muted`, `--border`, `--ring`, `--radius` and the rest), and the `dark` class is set on `<html>`, so shadcn and Tailwind components look native without changes. Variables the host doesn't send keep your own values. Set `theme: false` to keep your component's own styles.
+
 ## Actions
 
 An action maps a callback prop of your component to something the host does:
@@ -165,21 +169,21 @@ actions: {
     tool: { input: z.object({ orderId: z.string(), text: z.string() }) },
     args: (orderId: string, text: string) => ({ orderId, text }),
   },
-  onAskAbout: {
-    message: (orderId: string) => `Tell me about order ${orderId}.`,
-    context: (orderId: string) => `The user is looking at order ${orderId} in the orders view.`,
-  },
-  onFilterChange: {
-    context: (status: string) => `The orders view now shows ${status} orders.`,
-  },
+  onAskAbout: (orderId: string) => ({
+    context: `The user is looking at order ${orderId} in the orders view.`,
+    message: `Tell me about order ${orderId}.`,
+  }),
+  onFilterChange: (status: string) => ({ context: `The orders view now shows ${status} orders.` }),
 },
 ```
 
 | Kind | Host does | Server side |
 |---|---|---|
 | `tool` | Calls an app-only tool named `<app>__<prop>`, for example `orders__onAddNote` | A handler under `actions` (below) |
-| `message` | Posts a chat message as the user. `context`, if given, is sent to the model first so it knows what the View shows | Nothing |
-| `context` | Updates what the model knows about the View, without a message | Nothing |
+| A function returning `message` | Posts a chat message as the user | Nothing |
+| A function returning `context` | Updates what the model knows about the View. Each update replaces the last | Nothing |
+
+When a function returns both, the context is sent first and the message waits for the host to take it, so the model knows what the View shows before it answers. If the host refuses the context, the message isn't sent.
 
 A `tool` action's handler returns `data`; it is merged into the component's props, so the View updates. The server refuses a call whose arguments do not match `input`, and the handler runs on every call, from any client: authorize the user there, because the tool is only hidden from the model, not protected.
 

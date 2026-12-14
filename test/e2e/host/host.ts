@@ -1,15 +1,43 @@
 // A minimal MCP Apps host for end-to-end tests: loads a View into a sandboxed iframe,
 // connects it with the official AppBridge, and sends it the open tool's result.
-import { AppBridge, PostMessageTransport } from "@modelcontextprotocol/ext-apps/app-bridge";
+// It starts in light theme; setHostTheme() switches it the way a host's toggle would.
+// Messages and model context updates land in conversation, in the order the host finishes them.
+import { AppBridge, type McpUiHostContext, PostMessageTransport } from "@modelcontextprotocol/ext-apps/app-bridge";
 import type { CallToolResult } from "@modelcontextprotocol/server";
+import { HOST_COLORS } from "./colors.js";
+
+type Theme = "light" | "dark";
+// The SDK types list every host variable; a host sends the ones it has.
+type Variables = NonNullable<NonNullable<McpUiHostContext["styles"]>["variables"]>;
 
 declare global {
   interface Window {
     showApp(html: string, result: CallToolResult): Promise<void>;
     /** Provided by the test through Playwright: forwards the View's tool calls to the MCP server. */
     hostCallTool(params: { name: string; arguments?: Record<string, unknown> }): Promise<CallToolResult>;
+    setHostTheme(theme: Theme): void;
+    /** What the View sent to the conversation, in order. */
+    conversation: { kind: "context" | "message"; text: string }[];
+    /** Set by a test to make the next model context updates fail. */
+    failContext?: boolean;
   }
 }
+
+const contextFor = (theme: Theme): McpUiHostContext => ({
+  theme,
+  styles: {
+    variables: {
+      "--color-background-primary": HOST_COLORS[theme].background,
+      "--color-text-primary": HOST_COLORS[theme].text,
+    } as Variables,
+  },
+});
+
+let bridge: AppBridge | undefined;
+window.conversation = [];
+
+const textOf = (content: { type: string; text?: string }[] = []) =>
+  content.map((block) => (block.type === "text" ? block.text : "")).join("");
 
 window.showApp = async (html, result) => {
   const iframe = document.createElement("iframe");
@@ -18,11 +46,27 @@ window.showApp = async (html, result) => {
   document.body.append(iframe);
   const view = iframe.contentWindow as Window;
 
-  const bridge = new AppBridge(null, { name: "to-mcp-app-test-host", version: "0.0.0" }, { serverTools: {} });
+  bridge = new AppBridge(
+    null,
+    { name: "to-mcp-app-test-host", version: "0.0.0" },
+    { serverTools: {} },
+    { hostContext: contextFor("light") },
+  );
   const initialized = new Promise<void>((resolve) => {
-    bridge.oninitialized = () => resolve();
+    if (bridge) bridge.oninitialized = () => resolve();
   });
   bridge.oncalltool = (params) => window.hostCallTool(params);
+  // Context is answered late, so a View that does not wait for it would see its message land first.
+  bridge.onupdatemodelcontext = async (params) => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    if (window.failContext) throw new Error("the host refused the context");
+    window.conversation.push({ kind: "context", text: textOf(params.content) });
+    return {};
+  };
+  bridge.onmessage = async (params) => {
+    window.conversation.push({ kind: "message", text: textOf(params.content) });
+    return {};
+  };
   await bridge.connect(new PostMessageTransport(view, view));
   iframe.srcdoc = html;
 
@@ -30,3 +74,5 @@ window.showApp = async (html, result) => {
   await bridge.sendToolInput({ arguments: {} });
   await bridge.sendToolResult(result);
 };
+
+window.setHostTheme = (theme) => bridge?.setHostContext(contextFor(theme));
