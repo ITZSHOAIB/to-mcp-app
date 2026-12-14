@@ -44,7 +44,12 @@ export function matchRoute(
 ): MatchedRoute | undefined {
   if (request.method !== "GET" || ambiguous(request.path)) return undefined;
   for (const route of routes) {
-    const found = route.match(request.path);
+    let found: ReturnType<CompiledRoute["match"]>;
+    try {
+      found = route.match(request.path);
+    } catch {
+      return undefined; // a param that cannot be decoded, like "%zz"
+    }
     if (!found) continue;
     const params: Record<string, string> = {};
     for (const [key, value] of Object.entries(found.params)) {

@@ -46,6 +46,8 @@ describe("matchRoute", () => {
     ["a control character", "/api/orders/a\u0007b"],
     ["a space", "/api/orders/a b"],
     ["a relative path", "api/orders"],
+    ["a malformed percent escape", "/api/orders/%zz"],
+    ["a truncated UTF-8 escape", "/api/orders/%E0%A4%A"],
   ])("denies a path with %s", (_, path) => {
     expect(get(path)).toBeUndefined();
   });
