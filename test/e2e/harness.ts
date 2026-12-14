@@ -1,4 +1,5 @@
-// Serves the test host page and opens it in Chromium. E2E_BROWSER_CHANNEL (for example
+// Serves the test host page and opens it in Chromium. Like Claude and ChatGPT, the host loads each View from a
+// real URL on another origin (localhost, while the host page is on 127.0.0.1), so relative URLs resolve. E2E_BROWSER_CHANNEL (for example
 // "msedge") uses an installed browser instead of Playwright's own build.
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -8,10 +9,10 @@ import { InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
 import { type Browser, chromium, type FrameLocator, type Page } from "playwright";
 import { build } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
-import { type AppHandlers, registerApps } from "../../src/server.js";
+import { type AppHandlers, type Forward, registerApps } from "../../src/server.js";
 import { buildFixture } from "../build-fixture.js";
 
-export type Host = { open(): Promise<Page>; close(): Promise<void> };
+export type Host = { open(): Promise<Page>; serve(html: string): string; close(): Promise<void> };
 
 export async function startHost(): Promise<Host> {
   const root = fileURLToPath(new URL("./host", import.meta.url));
@@ -27,9 +28,17 @@ export async function startHost(): Promise<Host> {
   if (page?.type !== "asset") throw new Error("the test host did not build");
   const html = String(page.source);
 
-  const server = createServer((_req, res) => res.writeHead(200, { "content-type": "text/html" }).end(html));
+  const views: string[] = [];
+  const server = createServer((req, res) => {
+    const view = /^\/view\/(\d+)$/.exec(req.url ?? "");
+    if (!view) return res.writeHead(200, { "content-type": "text/html" }).end(html);
+    const found = views[Number(view[1])];
+    if (found === undefined) return res.writeHead(404).end();
+    res.writeHead(200, { "content-type": "text/html" }).end(found);
+  });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  const port = (server.address() as AddressInfo).port;
+  const url = `http://127.0.0.1:${port}/`;
 
   const browser: Browser = await chromium.launch({ channel: process.env.E2E_BROWSER_CHANNEL || undefined });
   return {
@@ -37,6 +46,10 @@ export async function startHost(): Promise<Host> {
       const tab = await browser.newPage();
       await tab.goto(url);
       return tab;
+    },
+    serve(view) {
+      views.push(view);
+      return `http://localhost:${port}/view/${views.length - 1}`;
     },
     async close() {
       await browser.close();
@@ -46,8 +59,8 @@ export async function startHost(): Promise<Host> {
 }
 
 /**
- * Builds a fixture, opens its app with the given data and action handlers, and returns the host page
- * and the View's frame.
+ * Builds a fixture, opens its app with the given data, action handlers and forward hook, and returns the
+ * host page and the View's frame.
  */
 export async function openApp(
   host: Host,
@@ -55,10 +68,11 @@ export async function openApp(
   app: string,
   data: Record<string, unknown>,
   actions: AppHandlers["actions"] = {},
+  forward?: Forward,
 ): Promise<{ page: Page; view: FrameLocator }> {
   const dir = await buildFixture(fixture);
   const server = new McpServer({ name: "e2e", version: "0.0.0" });
-  registerApps(server, { dir, apps: { [app]: { open: () => ({ text: `Opened ${app}.`, data }), actions } } });
+  registerApps(server, { dir, apps: { [app]: { open: () => ({ text: `Opened ${app}.`, data }), actions, forward } } });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
   const client = new Client({ name: "e2e-host", version: "0.0.0" });
@@ -72,6 +86,6 @@ export async function openApp(
   await page.exposeFunction("hostCallTool", (params: { name: string; arguments?: Record<string, unknown> }) =>
     client.callTool(params),
   );
-  await page.evaluate(([view, toolResult]) => window.showApp(view, toolResult), [html, result] as const);
+  await page.evaluate(([src, toolResult]) => window.showApp(src, toolResult), [host.serve(html), result] as const);
   return { page, view: page.frameLocator("iframe[title=View]") };
 }

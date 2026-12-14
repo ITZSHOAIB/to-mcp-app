@@ -1,4 +1,4 @@
-// A minimal MCP Apps host for end-to-end tests: loads a View into a sandboxed iframe,
+// A minimal MCP Apps host for end-to-end tests: loads a View from its URL into a sandboxed iframe,
 // connects it with the official AppBridge, and sends it the open tool's result.
 // It starts in light theme; setHostTheme() switches it the way a host's toggle would.
 // Messages and model context updates land in conversation, in the order the host finishes them.
@@ -12,7 +12,7 @@ type Variables = NonNullable<NonNullable<McpUiHostContext["styles"]>["variables"
 
 declare global {
   interface Window {
-    showApp(html: string, result: CallToolResult): Promise<void>;
+    showApp(src: string, result: CallToolResult): Promise<void>;
     /** Provided by the test through Playwright: forwards the View's tool calls to the MCP server. */
     hostCallTool(params: { name: string; arguments?: Record<string, unknown> }): Promise<CallToolResult>;
     setHostTheme(theme: Theme): void;
@@ -39,10 +39,10 @@ window.conversation = [];
 const textOf = (content: { type: string; text?: string }[] = []) =>
   content.map((block) => (block.type === "text" ? block.text : "")).join("");
 
-window.showApp = async (html, result) => {
+window.showApp = async (src, result) => {
   const iframe = document.createElement("iframe");
   iframe.title = "View";
-  iframe.sandbox.add("allow-scripts");
+  iframe.sandbox.add("allow-scripts", "allow-same-origin");
   document.body.append(iframe);
   const view = iframe.contentWindow as Window;
 
@@ -68,7 +68,7 @@ window.showApp = async (html, result) => {
     return {};
   };
   await bridge.connect(new PostMessageTransport(view, view));
-  iframe.srcdoc = html;
+  iframe.src = src;
 
   await initialized;
   await bridge.sendToolInput({ arguments: {} });

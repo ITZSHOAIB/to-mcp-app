@@ -1,18 +1,21 @@
 // mountApp(): runs an app definition as a View. The build's generated entry calls it;
 // app configs never do.
 import { useApp } from "@modelcontextprotocol/ext-apps/react";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { type Bridge, installBridge } from "../bridge/bridge.client.js";
 import { actionToolName } from "../manifest/manifest.contract.js";
 import { useHostTheme } from "../theme/theme.client.js";
 import { type AppDefinition, isToolAction } from "./app.contract.js";
 
 export function mountApp(app: AppDefinition) {
   const root = document.getElementById("root") ?? document.body.appendChild(document.createElement("div"));
-  createRoot(root).render(<View app={app} />);
+  // Installed before the first render, so the component's first request is already bridged.
+  const bridge = app.config.network?.routes.length ? installBridge(app.config.name) : undefined;
+  createRoot(root).render(<View app={app} bridge={bridge} />);
 }
 
-function View({ app: { component: Component, config } }: { app: AppDefinition }) {
+function View({ app: { component: Component, config }, bridge }: { app: AppDefinition; bridge?: Bridge }) {
   const [props, setProps] = useState<object | null>(null);
   const [propsError, setPropsError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -31,6 +34,9 @@ function View({ app: { component: Component, config } }: { app: AppDefinition })
     },
   });
   useHostTheme(host, config.theme !== false);
+  useEffect(() => {
+    if (host) bridge?.connect(host);
+  }, [host, bridge]);
 
   // Each action replaces its callback prop. A tool action's result data is merged into the props;
   // a conversation action sends its context first and waits for the host, then its message.
