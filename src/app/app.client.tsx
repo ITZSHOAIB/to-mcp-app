@@ -5,7 +5,7 @@ import { Fragment, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { actionToolName } from "../manifest/manifest.contract.js";
 import { useHostTheme } from "../theme/theme.client.js";
-import type { AppDefinition, ToolAction } from "./app.contract.js";
+import { type AppDefinition, isToolAction } from "./app.contract.js";
 
 export function mountApp(app: AppDefinition) {
   const root = document.getElementById("root") ?? document.body.appendChild(document.createElement("div"));
@@ -32,21 +32,41 @@ function View({ app: { component: Component, config } }: { app: AppDefinition })
   });
   useHostTheme(host, config.theme !== false);
 
-  // Each tool action replaces its callback prop; the result's data is merged into the props.
+  // Each action replaces its callback prop. A tool action's result data is merged into the props;
+  // a conversation action sends its context first and waits for the host, then its message.
   const callbacks = useMemo(() => {
-    const entries = (Object.entries(config.actions ?? {}) as [string, ToolAction][]).map(([prop, action]) => {
-      const tool = actionToolName(config.name, prop);
-      const callback = async (...callbackArgs: unknown[]) => {
+    const run =
+      (prop: string, act: (...callbackArgs: unknown[]) => Promise<void>) =>
+      async (...callbackArgs: unknown[]) => {
         try {
-          const result = await host?.callServerTool({ name: tool, arguments: action.args(...callbackArgs) });
-          if (result?.isError) throw new Error(textOf(result.content) || "the server refused the call");
-          setProps((current) => ({ ...current, ...(result?.structuredContent as object | undefined) }));
+          await act(...callbackArgs);
           setActionError(null);
         } catch (thrown) {
           setActionError(`The ${prop} action failed: ${(thrown as Error).message ?? String(thrown)}`);
         }
       };
-      return [prop, callback] as const;
+    const entries = Object.entries(config.actions ?? {}).map(([prop, action]) => {
+      if (!isToolAction(action)) {
+        return [
+          prop,
+          run(prop, async (...callbackArgs) => {
+            const { context, message } = action(...callbackArgs);
+            if (context !== undefined) await host?.updateModelContext({ content: [{ type: "text", text: context }] });
+            if (message === undefined) return;
+            const result = await host?.sendMessage({ role: "user", content: [{ type: "text", text: message }] });
+            if (result?.isError) throw new Error("the host refused the message");
+          }),
+        ] as const;
+      }
+      const tool = actionToolName(config.name, prop);
+      return [
+        prop,
+        run(prop, async (...callbackArgs) => {
+          const result = await host?.callServerTool({ name: tool, arguments: action.args(...callbackArgs) });
+          if (result?.isError) throw new Error(textOf(result.content) || "the server refused the call");
+          setProps((current) => ({ ...current, ...(result?.structuredContent as object | undefined) }));
+        }),
+      ] as const;
     });
     return Object.fromEntries(entries);
   }, [config, host]);
