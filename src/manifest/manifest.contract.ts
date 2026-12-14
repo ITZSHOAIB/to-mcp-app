@@ -1,6 +1,7 @@
 // The manifest the build writes and the server reads, so the server never imports an app (ADR 0004).
+import { type BridgeRoute, bridgeToolName } from "../bridge/bridge.contract.js";
 
-export const MANIFEST_VERSION = 2;
+export const MANIFEST_VERSION = 3;
 export const MANIFEST_FILE = "manifest.json";
 
 export type ManifestApp = {
@@ -12,6 +13,8 @@ export type ManifestApp = {
   inputSchema: Record<string, unknown>;
   /** The tool actions: each is an app-only tool named `<app>__<prop>`. */
   actions: ManifestAction[];
+  /** The bridge routes; with any, the app has the app-only tool `<app>__fetch`. */
+  routes: BridgeRoute[];
 };
 
 /** The app-only tool of a tool action. */
@@ -55,7 +58,18 @@ export function parseManifest(value: unknown): Manifest {
         return fail(`app "${app.name}" has an action whose tool is not "${app.name}__<prop>"`);
       }
     }
-    for (const tool of [app.name, ...app.actions.map((action) => action.tool)]) {
+    if (!Array.isArray(app.routes)) return fail(`app "${app.name}" lacks a routes list`);
+    for (const route of app.routes) {
+      const query = route?.query;
+      if (
+        typeof route?.route !== "string" ||
+        (query !== undefined && !query.every?.((key) => typeof key === "string"))
+      ) {
+        return fail(`app "${app.name}" has a route that is not { route, query? }`);
+      }
+    }
+    const bridge = app.routes.length ? [bridgeToolName(app.name)] : [];
+    for (const tool of [app.name, ...app.actions.map((action) => action.tool), ...bridge]) {
       if (tools.has(tool)) return fail(`the tool name "${tool}" is used twice; rename an app or an action`);
       tools.add(tool);
     }

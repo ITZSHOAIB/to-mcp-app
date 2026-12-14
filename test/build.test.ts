@@ -17,7 +17,7 @@ describe("mcpApps build", () => {
 
     const manifest = JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8"));
     expect(manifest).toEqual({
-      version: 2,
+      version: 3,
       apps: [
         {
           name: "greeting",
@@ -25,6 +25,7 @@ describe("mcpApps build", () => {
           html: "greeting.html",
           inputSchema: { type: "object", properties: {} },
           actions: [],
+          routes: [],
         },
       ],
     });
@@ -39,6 +40,15 @@ describe("mcpApps build", () => {
         tool: "notes__onAdd",
         inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
       },
+    ]);
+  });
+
+  it("lists the bridge routes in the manifest", async () => {
+    const outDir = await buildFixture("bridge");
+    const manifest = JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8"));
+    expect(manifest.apps[0].routes).toEqual([
+      { route: "GET /api/orders", query: ["status"] },
+      { route: "GET /api/orders/:id" },
     ]);
   });
 

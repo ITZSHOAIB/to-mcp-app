@@ -7,6 +7,7 @@ const app = {
   html: "greeting.html",
   inputSchema: { type: "object" },
   actions: [{ prop: "onAdd", tool: "greeting__onAdd", inputSchema: { type: "object" } }],
+  routes: [{ route: "GET /api/greetings", query: ["lang"] }],
 };
 
 describe("parseManifest", () => {
@@ -49,6 +50,19 @@ describe("parseManifest", () => {
       },
     ],
     ["duplicate app names", { version: MANIFEST_VERSION, apps: [app, app] }],
+    ["an app without a routes list", { version: MANIFEST_VERSION, apps: [{ ...app, routes: undefined }] }],
+    ["a route that is not a string", { version: MANIFEST_VERSION, apps: [{ ...app, routes: [{ route: 1 }] }] }],
+    [
+      "a route whose query keys are not strings",
+      { version: MANIFEST_VERSION, apps: [{ ...app, routes: [{ route: "GET /a", query: [1] }] }] },
+    ],
+    [
+      "an action named like the bridge tool",
+      {
+        version: MANIFEST_VERSION,
+        apps: [{ ...app, actions: [{ prop: "fetch", tool: "greeting__fetch", inputSchema: { type: "object" } }] }],
+      },
+    ],
   ])("rejects %s", (_, value) => {
     expect(() => parseManifest(value)).toThrow(/manifest/);
   });
