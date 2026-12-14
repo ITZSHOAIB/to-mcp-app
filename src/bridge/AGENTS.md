@@ -1,0 +1,23 @@
+# Bridge: security code
+
+Any MCP client with a token can call `<app>__fetch`, so every call is untrusted input. Read `docs/research/bridge-auth-security.md` before changing anything here; its threat-model table lists the cases the tests must cover.
+
+## Security invariants
+
+A change that weakens one needs a superseding ADR first. Each gets a named test in the slice that builds it, and Bridge slice 7 (#17) maps every threat-model row to a test.
+
+| Invariant | Tested in |
+|---|---|
+| The server authorizes every bridged call; app-only visibility is never relied on. | `bridge.server.test.ts` (denied calls never reach `forward`) |
+| Unknown routes are denied; write routes are opt-in. | `routes.server.test.ts`, `bridge.server.test.ts`; `write: true` comes with #12 |
+| The incoming MCP token never goes upstream. | #13 (Credentials) |
+| Paths pass the reject-first pipeline; upstream URLs are built only by `ctx.send` or `upstream()`, which encode params and assert the base's origin and path prefix. | `routes.server.test.ts`, `bridge.server.test.ts`; `upstream()` comes with #13 |
+| Headers pass the allowlists in both directions. | `bridge.server.test.ts`, `test/bridge.e2e.test.ts` |
+| Logs hold route id, method, status, latency and a hashed user id, nothing more. | #14 (Limits and logging) |
+
+## How this folder works
+
+- `bridge.contract.ts`: the wire format and both header allowlists, shared so the View and the server cannot drift.
+- `routes.server.ts`: reject-first matching (ADR 0009). Matching happens only on the server, never in the View.
+- `bridge.server.ts`: the tool, `forward` and `ctx.send`. Upstream HTTP errors are results, bridge failures are errors (ADR 0010).
+- `bridge.client.ts`: the interceptor (ADR 0008). It filters headers too, but only the server's filter counts.
