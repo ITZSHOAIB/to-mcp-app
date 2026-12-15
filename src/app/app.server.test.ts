@@ -226,8 +226,16 @@ describe("getUserId", () => {
     const client = await connect(
       {
         greeting: {
-          open: (_args, ctx) => (users.push(ctx.userId), { text: "Hi." }),
-          actions: { onRename: (_args, ctx) => (users.push(ctx.userId), {}) },
+          open: (_args, ctx) => {
+            users.push(ctx.userId);
+            return { text: "Hi." };
+          },
+          actions: {
+            onRename: (_args, ctx) => {
+              users.push(ctx.userId);
+              return {};
+            },
+          },
         },
       },
       { getUserId: () => "user-7" },
@@ -249,7 +257,20 @@ describe("getUserId", () => {
   ])("refuses the open tool and the actions without calling a handler when it gives %s", async (_, getUserId) => {
     let called = 0;
     const client = await connect(
-      { greeting: { open: () => (called++, { text: "Hi." }), actions: { onRename: () => (called++, {}) } } },
+      {
+        greeting: {
+          open: () => {
+            called++;
+            return { text: "Hi." };
+          },
+          actions: {
+            onRename: () => {
+              called++;
+              return {};
+            },
+          },
+        },
+      },
       { getUserId },
     );
     for (const [name, args] of [
@@ -266,7 +287,13 @@ describe("getUserId", () => {
   it("leaves the user undefined when registerApps has no getUserId", async () => {
     let user: string | undefined = "unset";
     const client = await connect({
-      greeting: { open: (_args, ctx) => ((user = ctx.userId), { text: "Hi." }), actions: { onRename: () => ({}) } },
+      greeting: {
+        open: (_args, ctx) => {
+          user = ctx.userId;
+          return { text: "Hi." };
+        },
+        actions: { onRename: () => ({}) },
+      },
     });
     await client.callTool({ name: "greeting", arguments: {} });
     expect(user).toBeUndefined();
