@@ -21,6 +21,12 @@ to-mcp-app runs existing React components as MCP Apps, unchanged. Use the words 
 - Run pnpm through corepack (`corepack pnpm <script>`): it uses the version pinned in `package.json`, whatever `pnpm` is on the PATH.
 - CI's `Checks / Required` job is the merge gate; the scripts in `package.json` are what it runs.
 - Agents never merge, push to `main`, use an admin bypass, or change the ruleset: open a PR and stop. The human merges every PR.
+- `/ship` slices are measured against these limits. Bridge code is security code by design, so `src/bridge/` is allowed even where its file names hit the gate's auth or secrets patterns; the review loop and the threat-model tests guard it instead.
+
+```ship-limits
+allow-paths: src/bridge/**
+```
+
 - `pnpm e2e` drives Playwright's Chromium. Where that browser can't be installed, set `E2E_BROWSER_CHANNEL` to an installed one (for example `msedge`).
 
 ## Security invariants
