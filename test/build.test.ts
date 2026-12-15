@@ -49,6 +49,7 @@ describe("mcpApps build", () => {
     expect(manifest.apps[0].routes).toEqual([
       { route: "GET /api/orders", query: ["status"] },
       { route: "GET /api/orders/:id" },
+      { route: "POST /api/orders/:id/refund", write: true },
     ]);
   });
 

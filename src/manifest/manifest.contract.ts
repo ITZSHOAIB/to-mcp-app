@@ -63,9 +63,10 @@ export function parseManifest(value: unknown): Manifest {
       const query = route?.query;
       if (
         typeof route?.route !== "string" ||
-        (query !== undefined && !query.every?.((key) => typeof key === "string"))
+        (query !== undefined && !query.every?.((key) => typeof key === "string")) ||
+        (route.write !== undefined && typeof route.write !== "boolean")
       ) {
-        return fail(`app "${app.name}" has a route that is not { route, query? }`);
+        return fail(`app "${app.name}" has a route that is not { route, query?, write? }`);
       }
     }
     const bridge = app.routes.length ? [bridgeToolName(app.name)] : [];

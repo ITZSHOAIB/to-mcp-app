@@ -152,7 +152,11 @@ function manifestEntry(app: AppDefinition): ManifestApp {
           ]
         : [],
     ),
-    routes: (app.config.network?.routes ?? []).map(({ route, query }) => (query ? { route, query } : { route })),
+    routes: (app.config.network?.routes ?? []).map(({ route, query, write }) => ({
+      route,
+      ...(query ? { query } : {}),
+      ...(write ? { write } : {}),
+    })),
   };
 }
 

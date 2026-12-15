@@ -2,11 +2,16 @@
 
 /** A route the bridge carries, declared in the app config. */
 export type BridgeRoute = {
-  /** Method and path pattern, like `"GET /api/orders/:id"`. Only GET so far. */
+  /** Method and path pattern, like `"GET /api/orders/:id"`. GET, or POST, PUT, PATCH or DELETE with `write: true`. */
   route: string;
+  /** Lets the route change data. Required for every method but GET, and refused on GET. Routes are read-only otherwise. */
+  write?: boolean;
   /** The query keys the route accepts. Any other key, or a repeated one, is denied. */
   query?: string[];
 };
+
+/** The methods that change data: a route with one needs `write: true`. */
+export const WRITE_METHODS: ReadonlySet<string> = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 /** The app-only tool that carries an app's requests. */
 export const bridgeToolName = (app: string) => `${app}__fetch`;
@@ -17,6 +22,8 @@ export type BridgeRequest = {
   path: string;
   query: [string, string][];
   headers: Record<string, string>;
+  /** The request body as UTF-8 text; only write methods carry one. */
+  body?: string;
 };
 
 /** An upstream response, status and all: a 404 is a result, not an error (ADR 0010). */

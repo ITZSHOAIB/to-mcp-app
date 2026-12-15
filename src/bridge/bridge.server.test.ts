@@ -8,17 +8,24 @@ import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type AppHandlers, registerApps } from "../app/app.server.js";
+import type { BridgeRoute } from "./bridge.contract.js";
 
 let dir: string;
 let upstream: Server;
 let base: string;
-let received: { url?: string; headers?: IncomingHttpHeaders } = {};
+let received: { method?: string; url?: string; headers?: IncomingHttpHeaders; body?: string } = {};
+const routes: BridgeRoute[] = [
+  { route: "GET /api/orders", query: ["status"] },
+  { route: "GET /api/orders/:id" },
+  { route: "POST /api/orders/:id/refund", write: true },
+  { route: "DELETE /api/orders/:id", write: true },
+];
 
-beforeAll(async () => {
-  dir = await mkdtemp(join(tmpdir(), "to-mcp-app-bridge-"));
-  await writeFile(join(dir, "orders.html"), "<!doctype html><title>orders</title>");
+const writeApp = async (routes: BridgeRoute[]) => {
+  const out = await mkdtemp(join(tmpdir(), "to-mcp-app-bridge-"));
+  await writeFile(join(out, "orders.html"), "<!doctype html><title>orders</title>");
   await writeFile(
-    join(dir, "manifest.json"),
+    join(out, "manifest.json"),
     JSON.stringify({
       version: 3,
       apps: [
@@ -28,14 +35,21 @@ beforeAll(async () => {
           html: "orders.html",
           inputSchema: { type: "object", properties: {} },
           actions: [],
-          routes: [{ route: "GET /api/orders", query: ["status"] }, { route: "GET /api/orders/:id" }],
+          routes,
         },
       ],
     }),
   );
+  return out;
+};
 
-  upstream = createServer((req, res) => {
-    received = { url: req.url, headers: req.headers };
+beforeAll(async () => {
+  dir = await writeApp(routes);
+
+  upstream = createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+    received = { method: req.method, url: req.url, headers: req.headers, body: Buffer.concat(chunks).toString() };
     const missing = req.url?.includes("Z-404");
     res.writeHead(missing ? 404 : 200, missing ? "Not Found" : "OK", {
       "content-type": "application/json",
@@ -55,9 +69,9 @@ afterAll(() => new Promise((resolve) => upstream.close(resolve)));
 
 const open: AppHandlers["open"] = () => ({ text: "Opened." });
 
-async function connect(forward: AppHandlers["forward"]) {
+async function connect(forward: AppHandlers["forward"], { dir: appDir = dir }: { dir?: string } = {}) {
   const server = new McpServer({ name: "test", version: "0.0.0" });
-  registerApps(server, { dir, apps: { orders: { open, forward } } });
+  registerApps(server, { dir: appDir, apps: { orders: { open, forward } } });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
   const client = new Client({ name: "test-client", version: "0.0.0" });
@@ -103,6 +117,7 @@ describe("the bridge tool", () => {
       method: "GET",
       route: { id: "GET /api/orders", params: {} },
       query: [["status", "open"]],
+      body: undefined,
     });
     expect([...req.headers]).toEqual([["accept", "application/json"]]);
   });
@@ -146,7 +161,10 @@ describe("the bridge tool", () => {
   it.each([
     ["an unknown route", { path: "/api/customers" }],
     ["a traversal", { path: "/api/orders/..%2Fadmin" }],
-    ["a write method", { method: "DELETE" }],
+    ["a method no route declares", { method: "PUT" }],
+    ["a write method on a read-only route", { method: "POST", path: "/api/orders" }],
+    ["GET on a write-only route", { path: "/api/orders/A-100/refund" }],
+    ["a body on a GET", { body: "{}" }],
     ["an unknown query key", { path: "/api/orders", query: [["admin", "1"]] }],
   ])("denies %s without calling forward", async (_, args) => {
     const forward = vi.fn(send);
@@ -204,5 +222,81 @@ describe("registerApps without routes", () => {
     expect(() => registerApps(server, { dir: plain, apps: { greeting: { open, forward: send } } })).toThrow(
       /"greeting".*no routes/,
     );
+  });
+});
+
+describe("write routes", () => {
+  const refund = { method: "POST", path: "/api/orders/A-100/refund", body: '{"reason":"late"}' };
+
+  it("hands forward the method and body of a write route, and ctx.send sends them upstream", async () => {
+    const forward = vi.fn(send);
+    const client = await connect(forward);
+    const result = await call(client, { ...refund, headers: { "content-type": "application/json" } });
+    expect(result.isError).toBeFalsy();
+    const [req] = forward.mock.calls[0] as unknown as [{ headers: Headers }];
+    expect(req).toMatchObject({
+      method: "POST",
+      route: { id: "POST /api/orders/:id/refund", params: { id: "A-100" } },
+      body: '{"reason":"late"}',
+    });
+    expect(received).toMatchObject({ method: "POST", url: "/api/orders/A-100/refund", body: '{"reason":"late"}' });
+    expect(received.headers?.["content-type"]).toBe("application/json");
+  });
+
+  it("sends a write route without a body when the component sent none", async () => {
+    const client = await connect(send);
+    await call(client, { method: "DELETE", path: "/api/orders/A-100" });
+    expect(received).toMatchObject({ method: "DELETE", url: "/api/orders/A-100", body: "" });
+  });
+
+  it("denies a write method on a route that is not a write route, without calling forward", async () => {
+    const forward = vi.fn(send);
+    const client = await connect(forward);
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      const result = await call(client, { method, path: "/api/orders", body: "{}" });
+      expect(result.isError, method).toBe(true);
+      expect(JSON.stringify(result.content)).toMatch(/route_denied/);
+    }
+    expect(forward).not.toHaveBeenCalled();
+  });
+
+  it("refuses a body over 1 MB", async () => {
+    const forward = vi.fn(send);
+    const client = await connect(forward);
+    const result = await call(client, { ...refund, body: "x".repeat(1_000_001) });
+    expect(result.isError).toBe(true);
+    expect(forward).not.toHaveBeenCalled();
+  });
+
+  it("sends the route's method whatever forward asks for", async () => {
+    const client = await connect((_req, ctx) => ctx.send(base, { method: "DELETE" }));
+    await call(client, { path: "/api/orders" });
+    expect(received.method).toBe("GET");
+  });
+
+  describe("tool hints, derived from the route table", () => {
+    const hints = async (routes: BridgeRoute[]) => {
+      const client = await connect(send, { dir: await writeApp(routes) });
+      const { tools } = await client.listTools();
+      return tools.find((t) => t.name === "orders__fetch")?.annotations;
+    };
+
+    it("marks an app with only read routes read-only", async () => {
+      expect(await hints([{ route: "GET /api/orders" }])).toMatchObject({ readOnlyHint: true });
+    });
+
+    it("marks an app whose write routes only add data as not read-only and not destructive", async () => {
+      expect(await hints([{ route: "GET /api/orders" }, { route: "POST /api/orders", write: true }])).toMatchObject({
+        readOnlyHint: false,
+        destructiveHint: false,
+      });
+    });
+
+    it.each(["PUT", "PATCH", "DELETE"])("marks an app with a %s route destructive", async (method) => {
+      expect(await hints([{ route: `${method} /api/orders/:id`, write: true }])).toMatchObject({
+        readOnlyHint: false,
+        destructiveHint: true,
+      });
+    });
   });
 });

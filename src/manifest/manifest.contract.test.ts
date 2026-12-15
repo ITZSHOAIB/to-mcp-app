@@ -57,6 +57,10 @@ describe("parseManifest", () => {
       { version: MANIFEST_VERSION, apps: [{ ...app, routes: [{ route: "GET /a", query: [1] }] }] },
     ],
     [
+      "a route whose write is not a boolean",
+      { version: MANIFEST_VERSION, apps: [{ ...app, routes: [{ route: "POST /a", write: "yes" }] }] },
+    ],
+    [
       "an action named like the bridge tool",
       {
         version: MANIFEST_VERSION,

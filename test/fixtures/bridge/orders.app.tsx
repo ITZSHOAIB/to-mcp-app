@@ -6,6 +6,10 @@ export default toMcpApp(Orders, {
   description: "Show the user's orders.",
   props: (data: { heading: string }) => ({ heading: data.heading }),
   network: {
-    routes: [{ route: "GET /api/orders", query: ["status"] }, { route: "GET /api/orders/:id" }],
+    routes: [
+      { route: "GET /api/orders", query: ["status"] },
+      { route: "GET /api/orders/:id" },
+      { route: "POST /api/orders/:id/refund", write: true },
+    ],
   },
 });
