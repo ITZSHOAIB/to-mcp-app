@@ -41,8 +41,8 @@ export type RegisterAppsOptions = {
   dir: string;
   apps: Record<string, AppHandlers>;
   /**
-   * Names the user a call is for, from the MCP token's auth info: `ctx.userId` in every handler. A bridged call is
-   * refused when it gives nothing. Return a real user id: the token's `clientId` names the AI host, not the user.
+   * Names the user a call is for, from the MCP token's auth info: `ctx.userId` in every handler. A call it gives no user for
+   * is refused: the open tool, every action and every bridged call. Return a real user id: the token's `clientId` names the AI host, not the user.
    */
   getUserId?: GetUserId;
   /** Runs before `forward` on every bridged request that matches a route. `false` refuses it: rate limits, scopes. */
