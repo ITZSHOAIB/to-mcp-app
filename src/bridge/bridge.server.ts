@@ -15,17 +15,20 @@ import {
 import { compileRoutes, type MatchedRoute, matchRoute } from "./routes.server.js";
 
 export type ForwardRequest = {
-  method: "GET";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   route: { id: string; params: Record<string, string> };
   query: [string, string][];
   /** The View's request headers that passed the allowlist. */
   headers: Headers;
+  /** The request body as UTF-8 text. Only write routes have one. */
+  body: string | undefined;
 };
 
 export type ForwardContext = {
   /**
-   * Sends the request to `base` plus the route's own path, with its params encoded, its query and its headers.
-   * `init` adds headers or overrides fields. Redirects are not followed.
+   * Sends the request to `base` plus the route's own path, with its params encoded, its query, its method and
+   * its body. `init` adds headers or overrides fields, but not the method or redirects: the route's method is
+   * sent and redirects are not followed.
    */
   send(base: string, init?: RequestInit): Promise<Response>;
   authInfo: AuthInfo | undefined;
@@ -42,6 +45,7 @@ const BridgeArgs = z
     path: z.string().max(2048),
     query: z.array(z.tuple([z.string().max(200), z.string().max(2048)])).max(100),
     headers: z.record(z.string().max(100), z.string().max(4096)),
+    body: z.string().max(1_000_000).optional(),
   })
   .strict();
 
@@ -57,6 +61,7 @@ export function registerBridge(
   { app, routes, uri, forward }: { app: string; routes: BridgeRoute[]; uri: string; forward: Forward },
 ) {
   const compiled = compileRoutes(app, routes);
+  const writes = compiled.filter((route) => route.write);
   registerAppTool(
     server,
     bridgeToolName(app),
@@ -64,30 +69,41 @@ export function registerBridge(
       description: `Carries the ${app} View's own requests to its declared routes.`,
       inputSchema: BridgeArgs,
       outputSchema: BridgeResult,
+      // Derived from the route table: every method but POST replaces or removes what was there.
+      annotations: writes.length
+        ? { readOnlyHint: false, destructiveHint: writes.some((route) => route.method !== "POST") }
+        : { readOnlyHint: true },
       _meta: { ui: { resourceUri: uri, visibility: ["app"] } },
     },
     async (args: z.infer<typeof BridgeArgs>, ctx): Promise<CallToolResult> => {
       const matched = matchRoute(compiled, args);
-      if (!matched) return failure("route_denied", `${args.method} ${args.path} matches no route of ${app}`);
+      if (!matched || (args.body !== undefined && !matched.route.write)) {
+        return failure("route_denied", `${args.method} ${args.path} matches no route of ${app}`);
+      }
       const headers = allowed(Object.entries(args.headers), REQUEST_HEADERS);
       const signal = ctx.mcpReq.signal;
+      const authInfo = ctx.http?.authInfo;
+      const request: ForwardRequest = {
+        method: matched.route.method as ForwardRequest["method"],
+        route: { id: matched.route.id, params: matched.params },
+        query: matched.query,
+        headers: new Headers(headers),
+        body: args.body,
+      };
+
       let response: BridgeResponse;
       try {
-        const upstream = await forward(
-          {
-            method: "GET",
-            route: { id: matched.route.id, params: matched.params },
-            query: matched.query,
-            headers: new Headers(headers),
-          },
-          { authInfo: ctx.http?.authInfo, signal, send: (base, init) => send(base, matched, headers, signal, init) },
-        );
-        if (!(upstream instanceof Response)) throw new TypeError("forward must return a Response");
+        const result = await forward(request, {
+          authInfo,
+          signal,
+          send: (base, init) => send(base, matched, args.body, headers, signal, init),
+        });
+        if (!(result instanceof Response)) throw new TypeError("forward must return a Response");
         response = {
-          status: upstream.status,
-          statusText: upstream.statusText,
-          headers: allowed([...upstream.headers], RESPONSE_HEADERS),
-          body: { encoding: "utf8", data: await upstream.text() },
+          status: result.status,
+          statusText: result.statusText,
+          headers: allowed([...result.headers], RESPONSE_HEADERS),
+          body: { encoding: "utf8", data: await result.text() },
         };
       } catch {
         // The error itself stays on the server: it may name upstream hosts or credentials.
@@ -104,6 +120,7 @@ export function registerBridge(
 function send(
   base: string,
   matched: MatchedRoute,
+  body: string | undefined,
   headers: [string, string][],
   signal: AbortSignal,
   init: RequestInit = {},
@@ -120,7 +137,8 @@ function send(
   new Headers(init.headers).forEach((value, key) => {
     merged.set(key, value);
   });
-  return fetch(url, { method: "GET", redirect: "manual", signal, ...init, headers: merged });
+  // Last, so `init` cannot change the route's method or turn redirects back on.
+  return fetch(url, { signal, body, ...init, method: matched.route.method, redirect: "manual", headers: merged });
 }
 
 const allowed = (headers: [string, string][], names: ReadonlySet<string>): [string, string][] =>

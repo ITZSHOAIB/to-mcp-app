@@ -220,7 +220,7 @@ network: {
 ```
 
 - **Deny by default.** A request that matches no route fails, the way a network error does (`TypeError: Failed to fetch`).
-- **Read-only by default.** `GET` and `HEAD` are allowed. Any other method needs `write: true` on its route.
+- **Read-only by default.** `GET` and `HEAD` are allowed. Any other method needs `write: true` on its route, and a `POST`, `PUT`, `PATCH` or `DELETE` route without it fails at startup. The bridge tool's `readOnlyHint` and `destructiveHint` follow from the route table: read-only without write routes, destructive with a `PUT`, `PATCH` or `DELETE`.
 - **Query keys are allowlisted** per route. Unknown or repeated keys are refused.
 - **Params are strict:** letters, digits and `._~-`, up to 200 characters. Encoded slashes, `..`, `%25` and similar are refused before matching.
 - **Paths are case-sensitive** and have no implicit trailing slash.

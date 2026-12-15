@@ -9,14 +9,19 @@ import { type Host, openApp, startHost } from "./e2e/harness.js";
 let host: Host;
 let upstream: Server;
 let base: string;
-const seen: { url?: string; headers: IncomingHttpHeaders }[] = [];
+const seen: { method?: string; url?: string; headers: IncomingHttpHeaders; body: string }[] = [];
 
 beforeAll(async () => {
   host = await startHost();
-  upstream = createServer((req, res) => {
-    seen.push({ url: req.url, headers: req.headers });
+  upstream = createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+    const body = Buffer.concat(chunks).toString();
+    seen.push({ method: req.method, url: req.url, headers: req.headers, body });
     const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
       res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
+    if (req.method === "POST" && req.url === "/api/orders/A-100/refund") return json(200, { refunded: true, body });
+    if (req.method !== "GET") return json(405, { error: "not here" });
     if (req.url === "/api/orders?status=open") return json(200, ["A-100", "B-200"]);
     if (req.url === "/api/orders/A-100") {
       return json(200, { id: "A-100" }, { etag: '"v1"', "set-cookie": "session=upstream", "x-internal": "secret" });
@@ -74,4 +79,24 @@ it("fails a request to an undeclared route the way a network error does, without
     .poll(() => view.getByRole("status").textContent(), { timeout: 10_000 })
     .toBe("Customers failed: TypeError: Failed to fetch");
   expect(seen.map((request) => request.url)).not.toContain("/api/customers");
+});
+
+it("carries a write action on a route marked write: true, with its body", async () => {
+  const view = await openOrders();
+  await view.getByRole("button", { name: "Refund A-100" }).click();
+  await expect
+    .poll(() => view.getByRole("status").textContent(), { timeout: 10_000 })
+    .toBe('Refund 200 {"refunded":true,"body":"{\\"reason\\":\\"late\\"}"}');
+  const post = seen.find((request) => request.method === "POST");
+  expect(post).toMatchObject({ url: "/api/orders/A-100/refund", body: '{"reason":"late"}' });
+  expect(post?.headers.authorization).toBe("Bearer server-token");
+});
+
+it("denies a write action on a route nobody marked, without reaching the API", async () => {
+  const view = await openOrders();
+  await view.getByRole("button", { name: "Delete A-100" }).click();
+  await expect
+    .poll(() => view.getByRole("status").textContent(), { timeout: 10_000 })
+    .toBe("Delete failed: TypeError: Failed to fetch");
+  expect(seen.map((request) => request.method)).not.toContain("DELETE");
 });

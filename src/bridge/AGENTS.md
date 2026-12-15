@@ -9,7 +9,7 @@ A change that weakens one needs a superseding ADR first. Each gets a named test 
 | Invariant | Tested in |
 |---|---|
 | The server authorizes every bridged call; app-only visibility is never relied on. | `bridge.server.test.ts` (denied calls never reach `forward`) |
-| Unknown routes are denied; write routes are opt-in. | `routes.server.test.ts`, `bridge.server.test.ts`; `write: true` comes with #12 |
+| Unknown routes are denied; write routes are opt-in. | `routes.server.test.ts` (method rules, `write: true`), `bridge.server.test.ts` (write methods on non-write routes), `test/bridge.e2e.test.ts` |
 | The incoming MCP token never goes upstream. | #13 (Credentials) |
 | Paths pass the reject-first pipeline; upstream URLs are built only by `ctx.send` or `upstream()`, which encode params and assert the base's origin and path prefix. | `routes.server.test.ts`, `bridge.server.test.ts`; `upstream()` comes with #13 |
 | Headers pass the allowlists in both directions. | `bridge.server.test.ts`, `test/bridge.e2e.test.ts` |

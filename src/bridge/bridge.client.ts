@@ -28,11 +28,19 @@ export function installBridge(app: string): Bridge {
     request.headers.forEach((value, name) => {
       if (REQUEST_HEADERS.has(name)) headers[name] = value;
     });
+    // Only write methods carry a body; a route that is not a write route refuses one.
+    const body = request.method === "GET" || request.method === "HEAD" ? "" : await request.clone().text();
     const host = await connected;
     const result = await host
       .callServerTool({
         name: bridgeToolName(app),
-        arguments: { method: request.method, path: url.pathname, query: [...url.searchParams], headers },
+        arguments: {
+          method: request.method,
+          path: url.pathname,
+          query: [...url.searchParams],
+          headers,
+          ...(body ? { body } : {}),
+        },
       })
       .catch(() => undefined);
 

@@ -50,6 +50,33 @@ export function Orders({ heading }: { heading: string }) {
       <button
         type="button"
         onClick={() =>
+          fetch("/api/orders/A-100/refund", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ reason: "late" }),
+          }).then(
+            async (response) => setShown(`Refund ${response.status} ${await response.text()}`),
+            (error: Error) => setShown(`Refund failed: ${error.name}: ${error.message}`),
+          )
+        }
+      >
+        Refund A-100
+      </button>
+      {/* No route declares DELETE, so the bridge refuses it before it reaches the API. */}
+      <button
+        type="button"
+        onClick={() =>
+          fetch("/api/orders/A-100", { method: "DELETE" }).then(
+            (response) => setShown(`Delete ${response.status}`),
+            (error: Error) => setShown(`Delete failed: ${error.name}: ${error.message}`),
+          )
+        }
+      >
+        Delete A-100
+      </button>
+      <button
+        type="button"
+        onClick={() =>
           fetch("/api/customers").then(
             (response) => setShown(`Customers ${response.status}`),
             (error: Error) => setShown(`Customers failed: ${error.name}: ${error.message}`),

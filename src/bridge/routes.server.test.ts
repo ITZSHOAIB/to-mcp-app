@@ -4,6 +4,8 @@ import { compileRoutes, matchRoute } from "./routes.server.js";
 const routes = compileRoutes("orders", [
   { route: "GET /api/orders", query: ["status", "page"] },
   { route: "GET /api/orders/:id" },
+  { route: "POST /api/orders/:id/refund", write: true },
+  { route: "DELETE /api/orders/:id", write: true },
 ]);
 
 const get = (path: string, query: [string, string][] = []) => matchRoute(routes, { method: "GET", path, query });
@@ -21,12 +23,32 @@ describe("matchRoute", () => {
     expect(get("/api/customers")).toBeUndefined();
   });
 
-  it.each(["POST", "PUT", "PATCH", "DELETE", "HEAD", "get"])(
-    "denies %s, since only GET routes exist so far",
-    (method) => {
-      expect(matchRoute(routes, { method, path: "/api/orders/A-100", query: [] })).toBeUndefined();
-    },
-  );
+  it.each(["PUT", "PATCH", "HEAD", "OPTIONS", "get", "post"])("denies %s, a method no route declares", (method) => {
+    expect(matchRoute(routes, { method, path: "/api/orders/A-100", query: [] })).toBeUndefined();
+  });
+
+  it("denies a write method on a path that only has a GET route", () => {
+    expect(matchRoute(routes, { method: "POST", path: "/api/orders", query: [] })).toBeUndefined();
+    expect(matchRoute(routes, { method: "DELETE", path: "/api/orders", query: [] })).toBeUndefined();
+  });
+
+  it("denies GET on a path that only has a write route", () => {
+    expect(get("/api/orders/A-100/refund")).toBeUndefined();
+  });
+
+  it("matches a write route by its method and path, and says it is a write", () => {
+    const post = matchRoute(routes, { method: "POST", path: "/api/orders/A-100/refund", query: [] });
+    expect(post).toMatchObject({ route: { id: "POST /api/orders/:id/refund", write: true }, params: { id: "A-100" } });
+    const del = matchRoute(routes, { method: "DELETE", path: "/api/orders/A-100", query: [] });
+    expect(del).toMatchObject({ route: { id: "DELETE /api/orders/:id", write: true } });
+    expect(get("/api/orders/A-100")?.route.write).toBe(false);
+  });
+
+  it("applies the path and query rules to write routes too", () => {
+    const post = (path: string, query: [string, string][] = []) => matchRoute(routes, { method: "POST", path, query });
+    expect(post("/api/orders/..%2Fadmin/refund")).toBeUndefined();
+    expect(post("/api/orders/A-100/refund", [["force", "1"]])).toBeUndefined();
+  });
 
   // Rejected before matching, because path-to-regexp decodes params after it matches (ADR 0009).
   it.each([
@@ -96,7 +118,10 @@ describe("matchRoute", () => {
 
 describe("compileRoutes", () => {
   it.each([
-    ["a write route", "POST /api/orders"],
+    ["a write method without write: true", "POST /api/orders"],
+    ["DELETE without write: true", "DELETE /api/orders/:id"],
+    ["a method that is neither GET nor a write method", "HEAD /api/orders"],
+    ["a lower-case method", "get /api/orders"],
     ["no method", "/api/orders"],
     ["no path", "GET"],
     ["a path without a leading slash", "GET api/orders"],
@@ -104,5 +129,15 @@ describe("compileRoutes", () => {
     ["a broken pattern", "GET /api/orders/:"],
   ])("refuses %s, naming the app", (_, route) => {
     expect(() => compileRoutes("orders", [{ route }])).toThrow(/orders/);
+  });
+
+  it("refuses write: true on a GET route, which cannot change data", () => {
+    expect(() => compileRoutes("orders", [{ route: "GET /api/orders", write: true }])).toThrow(/orders.*GET/);
+  });
+
+  it("refuses a route declared twice, so the table has one reading", () => {
+    expect(() => compileRoutes("orders", [{ route: "GET /api/orders" }, { route: "GET /api/orders" }])).toThrow(
+      /orders.*twice/,
+    );
   });
 });
