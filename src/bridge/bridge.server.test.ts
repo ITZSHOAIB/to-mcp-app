@@ -702,7 +702,7 @@ describe("registerApps limits", () => {
     const server = new McpServer({ name: "test", version: "0.0.0" });
     expect(() =>
       registerApps(server, { dir, apps: { orders: { open, forward: send } }, limits: { timeoutMs: 2 ** 31 } }),
-    ).toThrow(/timeoutMs/);
+    ).toThrow(/timeoutMs.*2147483647/);
   });
 
   it.each(["requestBytes", "responseBytes", "timeoutMs"] as const)(
@@ -780,6 +780,18 @@ describe("onLog", () => {
 
   it("leaves out the user when there is no getUserId", async () => {
     expect(await logged({ auth: authInfo })).not.toHaveProperty("userHash");
+  });
+
+  it("refuses and logs a header value that cannot be sent, without calling forward", async () => {
+    const forward = vi.fn(send);
+    const onLog = vi.fn();
+    const client = await connect(forward, { onLog });
+    const result = await call(client, { headers: { accept: "secret-a\nb" } });
+    expect(text(result)).toMatch(/route_denied/);
+    expect(text(result)).not.toContain("secret-");
+    expect(forward).not.toHaveBeenCalled();
+    expect(onLog).toHaveBeenCalledOnce();
+    expect(onLog.mock.calls[0]?.[0]).toMatchObject({ status: "route_denied", routeId: "GET /api/orders/:id" });
   });
 
   it("logs an upstream error status as that number", async () => {

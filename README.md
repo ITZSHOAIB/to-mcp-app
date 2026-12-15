@@ -289,7 +289,7 @@ An upstream 4xx or 5xx is an ordinary `Response`. When the bridge itself fails, 
 
 | Code | The bridge refused or gave up because |
 |---|---|
-| `route_denied` | No route matches the method, path and query, or a read-only route got a body |
+| `route_denied` | No route matches the method, path and query, a read-only route got a body, or a header value cannot be sent |
 | `not_allowed` | `allow` did not return `true`, or `getUserId` named no user |
 | `forward_failed` | `forward` threw or returned something other than a `Response`, or the response body could not be read |
 | `request_too_large` | The request body is over `limits.requestBytes` |

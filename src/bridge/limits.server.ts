@@ -21,7 +21,8 @@ export function resolveLimits(limits: Partial<Limits> = {}): Limits {
   };
   for (const [name, value] of Object.entries(resolved)) {
     if (!Number.isInteger(value) || value <= 0 || (name === "timeoutMs" && value > MAX_TIMER_MS)) {
-      throw new Error(`to-mcp-app: limits.${name} must be a positive integer, not ${value}.`);
+      const range = name === "timeoutMs" ? ` up to ${MAX_TIMER_MS}` : "";
+      throw new Error(`to-mcp-app: limits.${name} must be a positive integer${range}, not ${value}.`);
     }
   }
   return resolved;

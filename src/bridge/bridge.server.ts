@@ -152,11 +152,17 @@ export function registerBridge(
       return { code: "request_too_large", why: `${call} has a body over ${limits.requestBytes} bytes` };
     }
     const headers = allowed(Object.entries(args.headers), REQUEST_HEADERS);
+    let sendable: Headers;
+    try {
+      sendable = new Headers(headers); // throws on a value with a line break, say
+    } catch {
+      return { code: "route_denied", why: `${call} has a header value that cannot be sent` };
+    }
     const request: ForwardRequest = {
       method: matched.route.method as ForwardRequest["method"],
       route: { id: matched.route.id, params: matched.params },
       query: matched.query,
-      headers: new Headers(headers),
+      headers: sendable,
       body: args.body,
     };
 
