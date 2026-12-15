@@ -11,6 +11,8 @@ import {
   REQUEST_HEADERS,
   RESPONSE_HEADERS,
 } from "./bridge.contract.js";
+import { discard, type Limits, readCapped, within } from "./limits.server.js";
+import type { FinishedCall } from "./log.server.js";
 import { compileRoutes, matchRoute } from "./routes.server.js";
 import { guardedFetch, upstream } from "./upstream.server.js";
 
@@ -29,7 +31,7 @@ export type CallerContext = {
   /** What `getUserId` returned for the call; `undefined` when the app has no `getUserId`. */
   userId: string | undefined;
   authInfo: AuthInfo | undefined;
-  /** Aborts when the MCP request is cancelled. */
+  /** Aborts when the MCP request is cancelled or the call runs out of time. */
   signal: AbortSignal;
 };
 
@@ -63,7 +65,8 @@ const BridgeArgs = z
     path: z.string().max(2048),
     query: z.array(z.tuple([z.string().max(200), z.string().max(2048)])).max(100),
     headers: z.record(z.string().max(100), z.string().max(4096)),
-    body: z.string().max(1_000_000).optional(),
+    // Its size is checked against `limits.requestBytes` in bytes, which a schema cannot count.
+    body: z.string().optional(),
   })
   .strict();
 
@@ -74,6 +77,9 @@ const BridgeResult = z.object({
   body: z.object({ encoding: z.literal("utf8"), data: z.string() }),
 });
 
+type Seen = { routeId?: string; userId?: string };
+type Failure = { code: BridgeErrorCode; why: string };
+
 export function registerBridge(
   server: McpServer,
   {
@@ -83,7 +89,18 @@ export function registerBridge(
     forward,
     getUserId,
     allow,
-  }: { app: string; routes: BridgeRoute[]; uri: string; forward: Forward; getUserId?: GetUserId; allow?: Allow },
+    limits,
+    log,
+  }: {
+    app: string;
+    routes: BridgeRoute[];
+    uri: string;
+    forward: Forward;
+    getUserId?: GetUserId;
+    allow?: Allow;
+    limits: Limits;
+    log: (call: FinishedCall) => void;
+  },
 ) {
   const compiled = compileRoutes(app, routes);
   const writes = compiled.filter((route) => route.write);
@@ -101,32 +118,62 @@ export function registerBridge(
       _meta: { ui: { resourceUri: uri, visibility: ["app"] } },
     },
     async (args: z.infer<typeof BridgeArgs>, ctx): Promise<CallToolResult> => {
-      const matched = matchRoute(compiled, args);
-      if (!matched || (args.body !== undefined && !matched.route.write)) {
-        return failure("route_denied", `${args.method} ${args.path} matches no route of ${app}`);
-      }
-      const headers = allowed(Object.entries(args.headers), REQUEST_HEADERS);
-      const signal = ctx.mcpReq.signal;
-      const authInfo = ctx.http?.authInfo;
-      const request: ForwardRequest = {
-        method: matched.route.method as ForwardRequest["method"],
-        route: { id: matched.route.id, params: matched.params },
-        query: matched.query,
-        headers: new Headers(headers),
-        body: args.body,
+      const started = performance.now();
+      const seen: Seen = {};
+      const outcome = await carry(args, ctx.http?.authInfo, ctx.mcpReq.signal, seen);
+      log({
+        ...seen,
+        method: args.method,
+        status: "code" in outcome ? outcome.code : outcome.status,
+        latencyMs: Math.round(performance.now() - started),
+      });
+      if ("code" in outcome) return failure(outcome.code, outcome.why);
+      return {
+        content: [{ type: "text", text: `HTTP ${outcome.status} ${seen.routeId}` }],
+        structuredContent: outcome,
       };
+    },
+  );
 
-      // Who the call is for, and whether it may go on. Both fail closed, and neither says why.
-      let userId: string | undefined;
-      try {
-        userId = await resolveUser(getUserId, authInfo);
+  /** One bridged call, from route check to response. `seen` collects what the log needs, however the call ends. */
+  async function carry(
+    args: z.infer<typeof BridgeArgs>,
+    authInfo: AuthInfo | undefined,
+    cancelled: AbortSignal,
+    seen: Seen,
+  ): Promise<BridgeResponse | Failure> {
+    const matched = matchRoute(compiled, args);
+    if (!matched || (args.body !== undefined && !matched.route.write)) {
+      return { code: "route_denied", why: `${args.method} ${args.path} matches no route of ${app}` };
+    }
+    seen.routeId = matched.route.id;
+    const call = `the call to ${matched.route.id} of ${app}`;
+    if (args.body !== undefined && Buffer.byteLength(args.body) > limits.requestBytes) {
+      return { code: "request_too_large", why: `${call} has a body over ${limits.requestBytes} bytes` };
+    }
+    const headers = allowed(Object.entries(args.headers), REQUEST_HEADERS);
+    const request: ForwardRequest = {
+      method: matched.route.method as ForwardRequest["method"],
+      route: { id: matched.route.id, params: matched.params },
+      query: matched.query,
+      headers: new Headers(headers),
+      body: args.body,
+    };
+
+    const deadline = AbortSignal.timeout(limits.timeoutMs);
+    const signal = AbortSignal.any([cancelled, deadline]);
+    // The failure to report if the current step throws. None of them says why: the error stays on the server.
+    let failed: Failure = { code: "not_allowed", why: `${call} was not allowed` };
+    try {
+      return await within(signal, async () => {
+        // Who the call is for, and whether it may go on. Both fail closed.
+        const userId = await resolveUser(getUserId, authInfo);
+        seen.userId = userId;
+        signal.throwIfAborted(); // a hook that answers late must not start the next step
         if (allow && (await allow(request, { userId, authInfo, signal })) !== true) throw new Error("not allowed");
-      } catch {
-        return failure("not_allowed", `the call to ${matched.route.id} of ${app} was not allowed`);
-      }
+        signal.throwIfAborted();
 
-      let response: BridgeResponse;
-      try {
+        failed = { code: "forward_failed", why: `the forward hook of ${app} failed on ${matched.route.id}` };
         const fetchUpstream = guardedFetch(authInfo?.token, signal);
         const result = await forward(request, {
           userId,
@@ -142,22 +189,25 @@ export function registerBridge(
             }),
         });
         if (!(result instanceof Response)) throw new TypeError("forward must return a Response");
-        response = {
+        if (signal.aborted) {
+          discard(result);
+          signal.throwIfAborted();
+        }
+        const data = await readCapped(result, limits.responseBytes, signal);
+        if (data === undefined) {
+          return { code: "response_too_large", why: `${call} got a body over ${limits.responseBytes} bytes` };
+        }
+        return {
           status: result.status,
           statusText: result.statusText,
           headers: allowed([...result.headers], RESPONSE_HEADERS),
-          body: { encoding: "utf8", data: await result.text() },
+          body: { encoding: "utf8", data },
         };
-      } catch {
-        // The error itself stays on the server: it may name upstream hosts or credentials.
-        return failure("forward_failed", `the forward hook of ${app} failed on ${matched.route.id}`);
-      }
-      return {
-        content: [{ type: "text", text: `HTTP ${response.status} ${matched.route.id}` }],
-        structuredContent: response,
-      };
-    },
-  );
+      });
+    } catch {
+      return deadline.aborted ? { code: "timeout", why: `${call} took over ${limits.timeoutMs} ms` } : failed;
+    }
+  }
 }
 
 /** The user a call is for. With a `getUserId` hook, a call it gives no user for is refused, whatever the reason. */

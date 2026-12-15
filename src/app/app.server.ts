@@ -7,6 +7,8 @@ import { join, resolve } from "node:path";
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { type AuthInfo, type CallToolResult, fromJsonSchema, type McpServer } from "@modelcontextprotocol/server";
 import { type Allow, type Forward, type GetUserId, registerBridge, resolveUser } from "../bridge/bridge.server.js";
+import { type Limits, resolveLimits } from "../bridge/limits.server.js";
+import { bridgeLog, type OnLog } from "../bridge/log.server.js";
 import { MANIFEST_FILE, type Manifest, parseManifest } from "../manifest/manifest.contract.js";
 
 export type OpenContext = {
@@ -47,6 +49,12 @@ export type RegisterAppsOptions = {
   getUserId?: GetUserId;
   /** Runs before `forward` on every bridged request that matches a route. `false` refuses it: rate limits, scopes. */
   allow?: Allow;
+  /** Caps and the time budget of each bridged call. Each one left out keeps its default: 1 MB, 96 KB, 20 s. */
+  limits?: Partial<Limits>;
+  /** Told about every bridged call: route id, method, status, latency and a hashed user id. */
+  onLog?: OnLog;
+  /** Keys the user id hash, so it matches across restarts and instances. Without it each process has its own key. */
+  logSecret?: string;
 };
 
 // Nothing is cached: the manifest is read on each registerApps call and a View on each
@@ -54,6 +62,8 @@ export type RegisterAppsOptions = {
 export function registerApps(server: McpServer, options: RegisterAppsOptions) {
   const dir = resolve(options.dir);
   const manifest = loadManifest(dir);
+  const limits = resolveLimits(options.limits);
+  const log = bridgeLog(options.onLog, options.logSecret);
 
   const names = new Set(manifest.apps.map((app) => app.name));
   for (const app of manifest.apps) {
@@ -158,6 +168,8 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
         forward: handlers.forward,
         getUserId: options.getUserId,
         allow: options.allow,
+        limits,
+        log,
       });
   }
 }

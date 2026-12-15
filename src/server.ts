@@ -18,4 +18,6 @@ export type {
   ForwardRequest,
   GetUserId,
 } from "./bridge/bridge.server.js";
+export type { Limits } from "./bridge/limits.server.js";
+export type { LogEntry, OnLog } from "./bridge/log.server.js";
 export { upstream } from "./bridge/upstream.server.js";

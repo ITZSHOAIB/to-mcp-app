@@ -13,12 +13,15 @@ A change that weakens one needs a superseding ADR first. Each gets a named test 
 | The incoming MCP token never goes upstream. | `bridge.server.test.ts` (`ctx.send` and `ctx.fetch` refuse it in a header, the URL or a body; no redirects) |
 | Paths pass the reject-first pipeline; upstream URLs are built only by `ctx.send` or `upstream()`, which encode params and assert the base's origin and path prefix. `ctx.fetch` sends only to a URL `upstream()` made. | `routes.server.test.ts`, `upstream.server.test.ts`, `bridge.server.test.ts` |
 | Headers pass the allowlists in both directions. | `bridge.server.test.ts`, `test/bridge.e2e.test.ts` |
-| Logs hold route id, method, status, latency and a hashed user id, nothing more. | #14 (Limits and logging) |
+| Logs hold route id, method, status, latency and a hashed user id, nothing more. | `bridge.server.test.ts` (`onLog`: exact fields, redaction, failed calls) |
+| A body over a cap, or a call over its time, is an explicit error: nothing is cut short, and a hook that answers late never reaches `forward`. | `bridge.server.test.ts` (body caps, timeout, a late hook) |
 
 ## How this folder works
 
 - `bridge.contract.ts`: the wire format and both header allowlists, shared so the View and the server cannot drift.
 - `routes.server.ts`: reject-first matching (ADR 0009). Matching happens only on the server, never in the View.
 - `bridge.server.ts`: the tool, its hints, `getUserId`, `allow`, `forward` and `ctx.send`. `allow` runs on bridged calls only, and without a `getUserId` hook `ctx.userId` is `undefined` (both documented in the README). Upstream HTTP errors are results, bridge failures are errors (ADR 0010).
+- `limits.server.ts`: the body caps and the time budget of one call. Both are checked on the server only.
+- `log.server.ts`: the log entry, built field by field, and the user id hash.
 - `upstream.server.ts`: `upstream()` and the guarded `ctx.fetch`. The token guard looks for the token as sent (URL, header values, readable bodies), not in an encoding of it such as base64.
 - `bridge.client.ts`: the interceptor (ADR 0008). It filters headers too, but only the server's filter counts.

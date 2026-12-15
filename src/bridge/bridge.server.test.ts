@@ -1,4 +1,5 @@
 // The bridge tool, called the way any MCP client could call it: every call is checked on the server.
+import { createHash, createHmac } from "node:crypto";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -52,6 +53,7 @@ beforeAll(async () => {
 
   upstream = createServer(async (req, res) => {
     hits += 1;
+    if (req.url === "/slow") return; // never answers
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
     received = { method: req.method, url: req.url, headers: req.headers, body: Buffer.concat(chunks).toString() };
@@ -71,11 +73,14 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
 });
 
-afterAll(() => new Promise((resolve) => upstream.close(resolve)));
+afterAll(() => {
+  upstream.closeAllConnections(); // "/slow" never answers
+  return new Promise((resolve) => upstream.close(resolve));
+});
 
 const open: AppHandlers["open"] = () => ({ text: "Opened." });
 
-type Hooks = Pick<RegisterAppsOptions, "getUserId" | "allow">;
+type Hooks = Pick<RegisterAppsOptions, "getUserId" | "allow" | "limits" | "onLog" | "logSecret">;
 
 async function connect(
   forward: AppHandlers["forward"],
@@ -281,6 +286,7 @@ describe("write routes", () => {
     const client = await connect(forward);
     const result = await call(client, { ...refund, body: "x".repeat(1_000_001) });
     expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toMatch(/request_too_large/);
     expect(forward).not.toHaveBeenCalled();
   });
 
@@ -565,5 +571,269 @@ describe("credentials", () => {
       await call(client, { path: "/api/customers" });
       expect(allow).not.toHaveBeenCalled();
     });
+  });
+});
+
+const text = (result: { content?: unknown }) => JSON.stringify(result.content);
+const never = () => new Promise<never>(() => {});
+
+/** A response body sent in chunks, noting whether the reader gave up on it. */
+function chunked(...chunks: string[]) {
+  const state = { cancelled: false };
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      const chunk = chunks.shift();
+      if (chunk === undefined) return controller.close();
+      controller.enqueue(new TextEncoder().encode(chunk));
+    },
+    cancel() {
+      state.cancelled = true;
+    },
+  });
+  return { response: new Response(body), state };
+}
+
+describe("body caps", () => {
+  const refund = { method: "POST", path: "/api/orders/A-100/refund" };
+
+  it("accepts a request body at the cap and refuses one byte over, counting UTF-8 bytes", async () => {
+    const forward = vi.fn(async () => new Response("ok"));
+    const client = await connect(forward, { limits: { requestBytes: 4 } });
+    expect((await call(client, { ...refund, body: "éé" })).isError).toBeFalsy();
+    const over = await call(client, { ...refund, body: "ééx" });
+    expect(text(over)).toMatch(/request_too_large/);
+    expect(forward).toHaveBeenCalledOnce();
+  });
+
+  it("lets requestBytes be raised above the default", async () => {
+    const client = await connect(async () => new Response("ok"), { limits: { requestBytes: 2_000_000 } });
+    expect((await call(client, { ...refund, body: "x".repeat(1_500_000) })).isError).toBeFalsy();
+  });
+
+  it("returns a response body at the cap whole", async () => {
+    const client = await connect(() => chunked("ab", "cd").response, { limits: { responseBytes: 4 } });
+    const result = await call(client, {});
+    expect(result.structuredContent).toMatchObject({ body: { data: "abcd" } });
+  });
+
+  it("fails as response_too_large over the cap, stops reading, and sends no part of the body", async () => {
+    const { response, state } = chunked("secret-1", "secret-2", "secret-3");
+    const client = await connect(() => response, { limits: { responseBytes: 10 } });
+    const result = await call(client, {});
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/response_too_large/);
+    expect(JSON.stringify(result)).not.toContain("secret-");
+    expect(state.cancelled).toBe(true);
+  });
+
+  it("caps the response at 96,000 bytes by default", async () => {
+    const client = await connect(() => new Response("x".repeat(96_001)));
+    expect(text(await call(client, {}))).toMatch(/response_too_large/);
+  });
+});
+
+describe("timeout", () => {
+  const limits = { timeoutMs: 50 };
+
+  it.each([
+    ["forward ignores the signal", { forward: never }],
+    ["the response body stalls", { forward: () => new Response(new ReadableStream()) }],
+    ["getUserId hangs", { forward: send, getUserId: never }],
+    ["allow hangs", { forward: send, allow: never }],
+  ])("fails as timeout when %s", async (_, { forward, ...hooks }) => {
+    const client = await connect(forward, { ...hooks, limits });
+    const result = await call(client, {});
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/timeout:/);
+  });
+
+  it.each([
+    ["ctx.fetch", {}],
+    ["ctx.fetch given a signal of its own", { signal: new AbortController().signal }],
+  ])("aborts the upstream request of %s", async (_, init) => {
+    let aborted: unknown;
+    const client = await connect(
+      (_req, ctx) =>
+        ctx.fetch(upstreamUrl(base, "/slow"), init).catch((error) => {
+          aborted = error;
+          throw error;
+        }),
+      { limits },
+    );
+    expect(text(await call(client, {}))).toMatch(/timeout:/);
+    await vi.waitFor(() => expect(aborted).toMatchObject({ name: "TimeoutError" }));
+  });
+
+  it("aborts ctx.signal, and drops a response that arrives too late", async () => {
+    const { response, state } = chunked("late");
+    let signal: AbortSignal | undefined;
+    const client = await connect(
+      async (_req, ctx) => {
+        signal = ctx.signal;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return response;
+      },
+      { limits },
+    );
+    expect(text(await call(client, {}))).toMatch(/timeout:/);
+    expect(signal?.aborted).toBe(true);
+    await vi.waitFor(() => expect(state.cancelled).toBe(true));
+  });
+});
+
+describe("a late hook", () => {
+  it.each(["getUserId", "allow"] as const)("never reaches forward once %s has used up the time", async (hook) => {
+    const forward = vi.fn(send);
+    let answer!: () => void;
+    const late = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const hooks = { getUserId: () => late.then(() => "user-7"), allow: () => late.then(() => true) };
+    const client = await connect(forward, { [hook]: hooks[hook], limits: { timeoutMs: 20 } });
+    expect(text(await call(client, {}))).toMatch(/timeout:/);
+    answer();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(forward).not.toHaveBeenCalled();
+  });
+});
+
+describe("registerApps limits", () => {
+  it("refuses a timeoutMs a timer cannot hold", () => {
+    const server = new McpServer({ name: "test", version: "0.0.0" });
+    expect(() =>
+      registerApps(server, { dir, apps: { orders: { open, forward: send } }, limits: { timeoutMs: 2 ** 31 } }),
+    ).toThrow(/timeoutMs/);
+  });
+
+  it.each(["requestBytes", "responseBytes", "timeoutMs"] as const)(
+    "refuses a %s that is not a positive integer",
+    (key) => {
+      for (const value of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        const server = new McpServer({ name: "test", version: "0.0.0" });
+        expect(() =>
+          registerApps(server, { dir, apps: { orders: { open, forward: send } }, limits: { [key]: value } }),
+        ).toThrow(new RegExp(key));
+      }
+    },
+  );
+
+  it("refuses an empty logSecret", () => {
+    const server = new McpServer({ name: "test", version: "0.0.0" });
+    expect(() => registerApps(server, { dir, apps: { orders: { open, forward: send } }, logSecret: "" })).toThrow(
+      /logSecret/,
+    );
+  });
+});
+
+describe("onLog", () => {
+  const logged = async (options: Parameters<typeof connect>[1], args: Record<string, unknown> = {}, forward = send) => {
+    const onLog = vi.fn();
+    const client = await connect(forward, { ...options, onLog });
+    await call(client, args);
+    expect(onLog).toHaveBeenCalledOnce();
+    return onLog.mock.calls[0]?.[0] as Record<string, unknown>;
+  };
+  const hmac = (secret: string, value: string) => createHmac("sha256", secret).update(value).digest("hex");
+  const getUserId = () => "ada@example.com";
+
+  it("logs route id, method, status, latency and the hashed user, and nothing else", async () => {
+    const entry = await logged(
+      { auth: authInfo, getUserId, logSecret: "log-secret" },
+      {
+        method: "POST",
+        path: "/api/orders/A-100/refund",
+        headers: { "accept-language": "secret-header" },
+        body: "secret-body",
+      },
+    );
+    expect(entry).toEqual({
+      routeId: "POST /api/orders/:id/refund",
+      method: "POST",
+      status: 200,
+      latencyMs: expect.any(Number),
+      userHash: hmac("log-secret", "ada@example.com"),
+    });
+  });
+
+  it("redacts the token, path params, query values, headers, bodies and the user id", async () => {
+    const entry = await logged(
+      { auth: authInfo, getUserId },
+      {
+        path: "/api/orders",
+        query: [["status", "secret-query"]],
+        headers: { accept: "secret-header", authorization: "Bearer secret-view-token" },
+      },
+      () => new Response("secret-body", { headers: { etag: "secret-etag" } }),
+    );
+    const line = JSON.stringify(entry);
+    for (const secret of [token, "secret-", "ada@example.com", "claude", "?"]) expect(line).not.toContain(secret);
+    expect((await logged({}, { path: "/api/orders/SECRET-ID" })).routeId).toBe("GET /api/orders/:id");
+  });
+
+  it("hashes with a key of the process when there is no logSecret, so the same user still matches", async () => {
+    const first = await logged({ auth: authInfo, getUserId });
+    const second = await logged({ auth: authInfo, getUserId });
+    expect(first.userHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(second.userHash).toBe(first.userHash);
+    expect(first.userHash).not.toBe(createHash("sha256").update("ada@example.com").digest("hex"));
+  });
+
+  it("leaves out the user when there is no getUserId", async () => {
+    expect(await logged({ auth: authInfo })).not.toHaveProperty("userHash");
+  });
+
+  it("logs an upstream error status as that number", async () => {
+    expect((await logged({}, { path: "/api/orders/Z-404" })).status).toBe(404);
+  });
+
+  it("logs a denied call without a route or the path it asked for", async () => {
+    expect(await logged({}, { path: "/api/customers/secret" })).toEqual({
+      method: "GET",
+      status: "route_denied",
+      latencyMs: expect.any(Number),
+    });
+  });
+
+  it("leaves out a method that is not an HTTP method, since the View can send any string", async () => {
+    expect(await logged({}, { method: "secret-method" })).not.toHaveProperty("method");
+  });
+
+  it.each([
+    ["not_allowed", { allow: () => false }, {}],
+    ["forward_failed", {}, {}],
+    [
+      "request_too_large",
+      { limits: { requestBytes: 1 } },
+      { method: "POST", path: "/api/orders/A-100/refund", body: "{}" },
+    ],
+    ["response_too_large", { limits: { responseBytes: 1 } }, {}],
+    ["timeout", { limits: { timeoutMs: 20 } }, {}],
+  ])("logs %s as the status, with the route", async (status, options, args) => {
+    const forward: AppHandlers["forward"] =
+      status === "forward_failed"
+        ? () => {
+            throw new Error("secret-error");
+          }
+        : status === "timeout"
+          ? never
+          : send;
+    const entry = await logged(options, args, forward);
+    expect(entry).toMatchObject({ status, routeId: expect.any(String) });
+    expect(JSON.stringify(entry)).not.toContain("secret-");
+  });
+
+  it.each([
+    [
+      "throws",
+      () => {
+        throw new Error("logger down");
+      },
+    ],
+    ["rejects", async () => Promise.reject(new Error("logger down"))],
+    ["never settles", never],
+  ])("answers the call as usual when onLog %s", async (_, onLog) => {
+    const client = await connect(send, { onLog });
+    const result = await call(client, {});
+    expect(result.structuredContent).toMatchObject({ status: 200 });
   });
 });

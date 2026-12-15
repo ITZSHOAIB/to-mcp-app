@@ -35,7 +35,8 @@ export type BridgeResponse = {
 };
 
 /** Failures of the bridge itself. The View reports each as `TypeError("Failed to fetch")`. */
-export type BridgeErrorCode = "route_denied" | "not_allowed" | "forward_failed";
+export type BridgeErrorCode =
+  "route_denied" | "not_allowed" | "forward_failed" | "request_too_large" | "response_too_large" | "timeout";
 
 /** Request headers that may leave the View. Everything else is dropped, here and again on the server. */
 export const REQUEST_HEADERS: ReadonlySet<string> = new Set([

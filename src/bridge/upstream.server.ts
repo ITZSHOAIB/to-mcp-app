@@ -49,8 +49,9 @@ export function guardedFetch(token: string | undefined, signal: AbortSignal) {
         throw new Error("to-mcp-app: the MCP access token must not go upstream.");
       }
     }
-    // Last, so `init` cannot turn redirects back on.
-    return fetch(href, { signal, ...init, redirect: "manual" });
+    // Last, so `init` cannot turn redirects back on or lift the call's time limit.
+    const both = init.signal ? AbortSignal.any([signal, init.signal]) : signal;
+    return fetch(href, { ...init, signal: both, redirect: "manual" });
   };
 }
 
