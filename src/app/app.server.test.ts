@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
 import { beforeAll, describe, expect, it } from "vitest";
-import { type AppHandlers, registerApps } from "./app.server.js";
+import { type AppHandlers, type RegisterAppsOptions, registerApps } from "./app.server.js";
 
 let dir: string;
 const html = "<!doctype html><title>greeting</title>";
@@ -36,9 +36,9 @@ beforeAll(async () => {
   );
 });
 
-async function connect(apps: Record<string, AppHandlers>) {
+async function connect(apps: Record<string, AppHandlers>, hooks: Pick<RegisterAppsOptions, "getUserId"> = {}) {
   const server = new McpServer({ name: "test", version: "0.0.0" });
-  registerApps(server, { dir, apps });
+  registerApps(server, { dir, apps, ...hooks });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
   const client = new Client({ name: "test-client", version: "0.0.0" });
@@ -217,5 +217,58 @@ describe("registerApps", () => {
   it("fails clearly when the build folder has no manifest", () => {
     const server = new McpServer({ name: "test", version: "0.0.0" });
     expect(() => registerApps(server, { dir: join(dir, "missing"), apps: {} })).toThrow(/manifest\.json.*build/);
+  });
+});
+
+describe("getUserId", () => {
+  it("gives the open and action handlers the user it names", async () => {
+    const users: (string | undefined)[] = [];
+    const client = await connect(
+      {
+        greeting: {
+          open: (_args, ctx) => (users.push(ctx.userId), { text: "Hi." }),
+          actions: { onRename: (_args, ctx) => (users.push(ctx.userId), {}) },
+        },
+      },
+      { getUserId: () => "user-7" },
+    );
+    await client.callTool({ name: "greeting", arguments: {} });
+    await client.callTool({ name: "greeting__onRename", arguments: { name: "Bo" } });
+    expect(users).toEqual(["user-7", "user-7"]);
+  });
+
+  it.each([
+    ["nothing", () => undefined],
+    ["an empty string", () => ""],
+    [
+      "an error",
+      () => {
+        throw new Error("jwt expired");
+      },
+    ],
+  ])("refuses the open tool and the actions without calling a handler when it gives %s", async (_, getUserId) => {
+    let called = 0;
+    const client = await connect(
+      { greeting: { open: () => (called++, { text: "Hi." }), actions: { onRename: () => (called++, {}) } } },
+      { getUserId },
+    );
+    for (const [name, args] of [
+      ["greeting", {}],
+      ["greeting__onRename", { name: "Bo" }],
+    ] as const) {
+      const result = await client.callTool({ name, arguments: args });
+      expect(result.isError, name).toBe(true);
+      expect(JSON.stringify(result.content)).not.toMatch(/jwt expired/);
+    }
+    expect(called).toBe(0);
+  });
+
+  it("leaves the user undefined when registerApps has no getUserId", async () => {
+    let user: string | undefined = "unset";
+    const client = await connect({
+      greeting: { open: (_args, ctx) => ((user = ctx.userId), { text: "Hi." }), actions: { onRename: () => ({}) } },
+    });
+    await client.callTool({ name: "greeting", arguments: {} });
+    expect(user).toBeUndefined();
   });
 });

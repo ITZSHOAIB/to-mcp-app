@@ -257,7 +257,9 @@ Your API's credentials stay on your server. to-mcp-app never forwards the MCP ac
 2. **Token exchange (RFC 8693)**, when your identity provider supports it.
 3. **A service credential plus the user id**, only for your own API, which then trusts your MCP server to say who the user is.
 
-`getUserId` must return a real user id from your auth. The token's `clientId` names the AI host (for example Claude), not the user.
+`getUserId` must return a real user id from your auth. The token's `clientId` names the AI host (for example Claude), not the user. With a `getUserId` hook, a call it names no user for is refused, in every handler. Without one, `ctx.userId` is `undefined`: set the hook on any server with per-user data.
+
+The token guard on `ctx.send` and `ctx.fetch` looks for the token as it is sent (in the URL, a header value or a body it can read). It cannot see an encoded copy, such as base64, so never build credentials from `ctx.authInfo.token`.
 
 ### What the bridge won't do
 
@@ -276,7 +278,7 @@ registerApps(server, {
 });
 ```
 
-- `allow` runs before `forward` on every bridged request. Return `false` to refuse it: use it for rate limits and per-route scope checks. There is no built-in rate limiter, because an in-memory one is wrong on more than one server instance.
+- `allow` runs before `forward` on every bridged request (not before tool actions: authorize those in their handlers, where `ctx.userId` is available). Return `false` to refuse it: use it for rate limits and per-route scope checks. There is no built-in rate limiter, because an in-memory one is wrong on more than one server instance.
 - `onLog` receives route id, method, status, latency and a hashed user id. Never bodies, query values, headers or tokens.
 
 ## Direct fetch

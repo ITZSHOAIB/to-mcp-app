@@ -488,6 +488,28 @@ describe("credentials", () => {
       expect(received.url).toBe("/api/orders/A-100");
     });
 
+    it("refuses with a rejected promise, so a .catch in forward sees it", async () => {
+      hits = 0;
+      const client = await connect(
+        async (_req, ctx) => {
+          const caught = (error: Error) => new Response(error.message, { status: 599 });
+          const statuses: number[] = [];
+          for (const attempt of [
+            () => ctx.fetch(`${base}/api/orders` as unknown as URL),
+            () => ctx.send(base, { headers: { authorization: `Bearer ${token}` } }),
+            () => ctx.send("ftp://api.example.com"),
+          ]) {
+            statuses.push((await attempt().catch(caught)).status);
+          }
+          return new Response(statuses.join(","));
+        },
+        { auth: authInfo },
+      );
+      const result = await call(client, {});
+      expect(result.structuredContent).toMatchObject({ body: { data: "599,599,599" } });
+      expect(hits).toBe(0);
+    });
+
     it("follows no redirects, for ctx.fetch and ctx.send", async () => {
       for (const run of [
         (ctx: Parameters<NonNullable<AppHandlers["forward"]>>[1]) =>

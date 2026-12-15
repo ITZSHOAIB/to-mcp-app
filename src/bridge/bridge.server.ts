@@ -132,7 +132,7 @@ export function registerBridge(
           authInfo,
           signal,
           fetch: fetchUpstream,
-          send: (base, init) =>
+          send: async (base, init) =>
             fetchUpstream(upstream(base, matched.route.pattern, matched.params, matched.query), {
               body: args.body,
               ...init,

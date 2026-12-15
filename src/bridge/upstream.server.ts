@@ -39,7 +39,8 @@ export function upstream(
  * and refuses to send the MCP access token (ADR 0007), in the URL, a header or a body it can read.
  */
 export function guardedFetch(token: string | undefined, signal: AbortSignal) {
-  return (url: URL, init: RequestInit = {}): Promise<Response> => {
+  // async, so a refusal is a rejected promise like any fetch failure, not a throw before the caller can .catch.
+  return async (url: URL, init: RequestInit = {}): Promise<Response> => {
     const href = url instanceof URL ? issued.get(url) : undefined;
     if (!href) throw new Error("to-mcp-app: ctx.fetch sends only to a URL made by upstream().");
     if (token) {

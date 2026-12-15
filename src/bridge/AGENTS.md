@@ -19,6 +19,6 @@ A change that weakens one needs a superseding ADR first. Each gets a named test 
 
 - `bridge.contract.ts`: the wire format and both header allowlists, shared so the View and the server cannot drift.
 - `routes.server.ts`: reject-first matching (ADR 0009). Matching happens only on the server, never in the View.
-- `bridge.server.ts`: the tool, its hints, `getUserId`, `allow`, `forward` and `ctx.send`.
-- `upstream.server.ts`: `upstream()` and the guarded `ctx.fetch`. Upstream HTTP errors are results, bridge failures are errors (ADR 0010).
+- `bridge.server.ts`: the tool, its hints, `getUserId`, `allow`, `forward` and `ctx.send`. Upstream HTTP errors are results, bridge failures are errors (ADR 0010).
+- `upstream.server.ts`: `upstream()` and the guarded `ctx.fetch`. The token guard looks for the token as sent (URL, header values, readable bodies), not in an encoding of it such as base64.
 - `bridge.client.ts`: the interceptor (ADR 0008). It filters headers too, but only the server's filter counts.
