@@ -2,6 +2,7 @@
 // so the build can import an app config in Node to write the manifest (ADR 0004).
 import type { ComponentType, ReactNode } from "react";
 import type { input as ZodInput, ZodObject } from "zod";
+import type { BridgeRoute } from "../bridge/bridge.contract.js";
 
 /** The names of the props that are callbacks. */
 export type CallbackProps<P> = {
@@ -28,6 +29,11 @@ export type AppConfig<P, D, A extends string = string, I extends ZodObject = Zod
   actions?: { [Prop in A]: ToolAction | ConversationAction };
   /** Providers the component needs (store, query client, memory router). Wraps it inside the View. */
   wrapper?: ComponentType<{ children: ReactNode }>;
+  /**
+   * The component's own `fetch` and XHR calls to these routes reach the server's `forward` hook. A same-origin
+   * request that matches no route fails the way a network error does.
+   */
+  network?: { routes: BridgeRoute[] };
   /** `false` keeps the component's own styles: no host theme, shadcn variables or host fonts. */
   theme?: false;
 };

@@ -31,11 +31,4 @@ allow-paths: src/bridge/**
 
 ## Security invariants
 
-Each one has a test. A change that weakens one needs a superseding ADR first. These move to `src/bridge/AGENTS.md` once that folder exists.
-
-- The server authorizes every bridged call; app-only visibility is never relied on.
-- Unknown routes are denied; write routes are opt-in.
-- The incoming MCP token never goes upstream.
-- Paths pass the reject-first pipeline; upstream URLs come only from `upstream()`.
-- Headers pass the allowlists in both directions.
-- Logs hold route id, method, status, latency and a hashed user id, nothing more.
+They live in `src/bridge/AGENTS.md`, next to the code they guard. Read it before any bridge, auth or security change.

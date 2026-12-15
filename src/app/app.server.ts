@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { type AuthInfo, type CallToolResult, fromJsonSchema, type McpServer } from "@modelcontextprotocol/server";
+import { type Forward, registerBridge } from "../bridge/bridge.server.js";
 import { MANIFEST_FILE, type Manifest, parseManifest } from "../manifest/manifest.contract.js";
 
 export type OpenContext = { authInfo: AuthInfo | undefined };
@@ -18,6 +19,8 @@ export type AppHandlers<Args extends Record<string, unknown> = Record<string, un
    * client: authorize the user here, because the tool's visibility only hides it from the model.
    */
   actions?: Record<string, ActionHandler>;
+  /** Makes the real API call for each request of the component that matches one of the app's routes. */
+  forward?: Forward;
 };
 
 export type ActionHandler = (args: Record<string, unknown>, ctx: ActionContext) => Promise<ActionResult> | ActionResult;
@@ -55,6 +58,13 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
           `to-mcp-app: app "${app.name}" has the action "${prop}" but registerApps has no action handler for it.`,
         );
       }
+    }
+    const forward = options.apps[app.name]?.forward;
+    if (app.routes.length && !forward) {
+      throw new Error(`to-mcp-app: app "${app.name}" has routes but registerApps has no forward hook for it.`);
+    }
+    if (!app.routes.length && forward) {
+      throw new Error(`to-mcp-app: registerApps has a forward hook for "${app.name}", which has no routes.`);
     }
     const known = new Set(app.actions.map((action) => action.prop));
     for (const prop of Object.keys(handlers)) {
@@ -122,6 +132,8 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
         },
       );
     }
+
+    if (handlers.forward) registerBridge(server, { app: app.name, routes: app.routes, uri, forward: handlers.forward });
   }
 }
 

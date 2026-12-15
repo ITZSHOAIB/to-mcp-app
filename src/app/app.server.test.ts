@@ -15,7 +15,7 @@ beforeAll(async () => {
   await writeFile(
     join(dir, "manifest.json"),
     JSON.stringify({
-      version: 2,
+      version: 3,
       apps: [
         {
           name: "greeting",
@@ -29,6 +29,7 @@ beforeAll(async () => {
               inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
             },
           ],
+          routes: [],
         },
       ],
     }),
@@ -79,8 +80,8 @@ describe("registerApps", () => {
       await writeFile(
         join(rebuilt, "manifest.json"),
         JSON.stringify({
-          version: 2,
-          apps: [{ name: "greeting", description, html: "greeting.html", inputSchema: {}, actions: [] }],
+          version: 3,
+          apps: [{ name: "greeting", description, html: "greeting.html", inputSchema: {}, actions: [], routes: [] }],
         }),
       );
     };
@@ -178,7 +179,7 @@ describe("registerApps", () => {
     await writeFile(
       join(proto, "manifest.json"),
       JSON.stringify({
-        version: 2,
+        version: 3,
         apps: [
           {
             name: "greeting",
@@ -186,6 +187,7 @@ describe("registerApps", () => {
             html: "greeting.html",
             inputSchema: {},
             actions: [{ prop: "constructor", tool: "greeting__constructor", inputSchema: { type: "object" } }],
+            routes: [],
           },
         ],
       }),
