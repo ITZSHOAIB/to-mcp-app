@@ -2,7 +2,6 @@
 // Any MCP client can call it, so every call is untrusted input and the route table is what authorizes it.
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { AuthInfo, CallToolResult, McpServer } from "@modelcontextprotocol/server";
-import { compile } from "path-to-regexp";
 import { z } from "zod";
 import {
   type BridgeErrorCode,
@@ -12,7 +11,8 @@ import {
   REQUEST_HEADERS,
   RESPONSE_HEADERS,
 } from "./bridge.contract.js";
-import { compileRoutes, type MatchedRoute, matchRoute } from "./routes.server.js";
+import { compileRoutes, matchRoute } from "./routes.server.js";
+import { guardedFetch, upstream } from "./upstream.server.js";
 
 export type ForwardRequest = {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -24,17 +24,34 @@ export type ForwardRequest = {
   body: string | undefined;
 };
 
-export type ForwardContext = {
-  /**
-   * Sends the request to `base` plus the route's own path, with its params encoded, its query, its method and
-   * its body. `init` adds headers or overrides fields, but not the method or redirects: the route's method is
-   * sent and redirects are not followed.
-   */
-  send(base: string, init?: RequestInit): Promise<Response>;
+/** What `allow` and `getUserId`-aware hooks know about the caller. */
+export type CallerContext = {
+  /** What `getUserId` returned for the call; `undefined` when the app has no `getUserId`. */
+  userId: string | undefined;
   authInfo: AuthInfo | undefined;
   /** Aborts when the MCP request is cancelled. */
   signal: AbortSignal;
 };
+
+export type ForwardContext = CallerContext & {
+  /**
+   * Sends the request to `base` plus the route's own path, with its params encoded, its query, its method and
+   * its body. `init` adds headers or overrides fields, but not the method or redirects: the route's method is
+   * sent and redirects are not followed. It refuses to send the MCP access token.
+   */
+  send(base: string, init?: RequestInit): Promise<Response>;
+  /**
+   * `fetch` for anything else, to a URL made by `upstream()`. It follows no redirects and refuses to send the
+   * MCP access token, in the URL, a header or a body it can read.
+   */
+  fetch(url: URL, init?: RequestInit): Promise<Response>;
+};
+
+/** Refuses a request before `forward` runs: `false` (or an error) denies it. Use it for rate limits and scopes. */
+export type Allow = (req: ForwardRequest, ctx: CallerContext) => Promise<boolean> | boolean;
+
+/** Names the user a call is for. The token's `clientId` names the AI host, not the user. */
+export type GetUserId = (authInfo: AuthInfo | undefined) => Promise<string | undefined> | string | undefined;
 
 /** Makes the real API call for a request that passed the route checks. Its status reaches the component unchanged. */
 export type Forward = (req: ForwardRequest, ctx: ForwardContext) => Promise<Response> | Response;
@@ -58,7 +75,14 @@ const BridgeResult = z.object({
 
 export function registerBridge(
   server: McpServer,
-  { app, routes, uri, forward }: { app: string; routes: BridgeRoute[]; uri: string; forward: Forward },
+  {
+    app,
+    routes,
+    uri,
+    forward,
+    getUserId,
+    allow,
+  }: { app: string; routes: BridgeRoute[]; uri: string; forward: Forward; getUserId?: GetUserId; allow?: Allow },
 ) {
   const compiled = compileRoutes(app, routes);
   const writes = compiled.filter((route) => route.write);
@@ -91,12 +115,30 @@ export function registerBridge(
         body: args.body,
       };
 
+      // Who the call is for, and whether it may go on. Both fail closed, and neither says why.
+      let userId: string | undefined;
+      try {
+        userId = await resolveUser(getUserId, authInfo);
+        if (allow && (await allow(request, { userId, authInfo, signal })) !== true) throw new Error("not allowed");
+      } catch {
+        return failure("not_allowed", `the call to ${matched.route.id} of ${app} was not allowed`);
+      }
+
       let response: BridgeResponse;
       try {
+        const fetchUpstream = guardedFetch(authInfo?.token, signal);
         const result = await forward(request, {
+          userId,
           authInfo,
           signal,
-          send: (base, init) => send(base, matched, args.body, headers, signal, init),
+          fetch: fetchUpstream,
+          send: (base, init) =>
+            fetchUpstream(upstream(base, matched.route.pattern, matched.params, matched.query), {
+              body: args.body,
+              ...init,
+              method: matched.route.method,
+              headers: mergeHeaders(headers, init?.headers),
+            }),
         });
         if (!(result instanceof Response)) throw new TypeError("forward must return a Response");
         response = {
@@ -117,28 +159,28 @@ export function registerBridge(
   );
 }
 
-function send(
-  base: string,
-  matched: MatchedRoute,
-  body: string | undefined,
-  headers: [string, string][],
-  signal: AbortSignal,
-  init: RequestInit = {},
-) {
-  const root = new URL(base);
-  const prefix = root.pathname.replace(/\/$/, "");
-  // compile() encodes each param, so a param can never change the path's shape (ADR 0009).
-  const url = new URL(prefix + compile(matched.route.pattern)(matched.params), root.origin);
-  if (url.origin !== root.origin || !url.pathname.startsWith(`${prefix}/`)) {
-    throw new Error("to-mcp-app: the upstream URL escaped its base.");
+/** The user a call is for. With a `getUserId` hook, a call it gives no user for is refused, whatever the reason. */
+export async function resolveUser(getUserId: GetUserId | undefined, authInfo: AuthInfo | undefined) {
+  if (!getUserId) return undefined;
+  let userId: string | undefined;
+  try {
+    userId = await getUserId(authInfo);
+  } catch (error) {
+    // The hook's own message may name tokens or identity providers.
+    throw new Error("to-mcp-app: getUserId failed; refusing the call.", { cause: error });
   }
-  for (const [key, value] of matched.query) url.searchParams.append(key, value);
-  const merged = new Headers(headers);
-  new Headers(init.headers).forEach((value, key) => {
+  if (typeof userId !== "string" || !userId) {
+    throw new Error("to-mcp-app: getUserId returned no user id; refusing the call.");
+  }
+  return userId;
+}
+
+function mergeHeaders(base: [string, string][], extra: HeadersInit | undefined) {
+  const merged = new Headers(base);
+  new Headers(extra).forEach((value, key) => {
     merged.set(key, value);
   });
-  // Last, so `init` cannot change the route's method or turn redirects back on.
-  return fetch(url, { signal, body, ...init, method: matched.route.method, redirect: "manual", headers: merged });
+  return merged;
 }
 
 const allowed = (headers: [string, string][], names: ReadonlySet<string>): [string, string][] =>

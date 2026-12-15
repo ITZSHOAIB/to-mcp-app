@@ -6,10 +6,14 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { type AuthInfo, type CallToolResult, fromJsonSchema, type McpServer } from "@modelcontextprotocol/server";
-import { type Forward, registerBridge } from "../bridge/bridge.server.js";
+import { type Allow, type Forward, type GetUserId, registerBridge, resolveUser } from "../bridge/bridge.server.js";
 import { MANIFEST_FILE, type Manifest, parseManifest } from "../manifest/manifest.contract.js";
 
-export type OpenContext = { authInfo: AuthInfo | undefined };
+export type OpenContext = {
+  /** From the `getUserId` hook; `undefined` only when `registerApps` has none. */
+  userId: string | undefined;
+  authInfo: AuthInfo | undefined;
+};
 
 export type AppHandlers<Args extends Record<string, unknown> = Record<string, unknown>> = {
   /** Runs when the model opens the View. `text` goes to the model, `data` to the View's props. */
@@ -25,7 +29,7 @@ export type AppHandlers<Args extends Record<string, unknown> = Record<string, un
 
 export type ActionHandler = (args: Record<string, unknown>, ctx: ActionContext) => Promise<ActionResult> | ActionResult;
 
-export type ActionContext = { authInfo: AuthInfo | undefined };
+export type ActionContext = OpenContext;
 
 /** `data` is merged into the component's props. */
 export type ActionResult = { data?: Record<string, unknown> };
@@ -36,6 +40,13 @@ export type RegisterAppsOptions = {
   /** The build folder: the `outDir` given to `mcpApps()`. */
   dir: string;
   apps: Record<string, AppHandlers>;
+  /**
+   * Names the user a call is for, from the MCP token's auth info: `ctx.userId` in every handler. A bridged call is
+   * refused when it gives nothing. Return a real user id: the token's `clientId` names the AI host, not the user.
+   */
+  getUserId?: GetUserId;
+  /** Runs before `forward` on every bridged request that matches a route. `false` refuses it: rate limits, scopes. */
+  allow?: Allow;
 };
 
 // Nothing is cached: the manifest is read on each registerApps call and a View on each
@@ -102,7 +113,10 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
         _meta: { ui: { resourceUri: uri } },
       },
       async (args: Record<string, unknown>, ctx): Promise<CallToolResult> => {
-        const result = await handlers.open(known(args, app.inputSchema), { authInfo: ctx.http?.authInfo });
+        const result = await handlers.open(known(args, app.inputSchema), {
+          userId: await resolveUser(options.getUserId, ctx.http?.authInfo),
+          authInfo: ctx.http?.authInfo,
+        });
         if (typeof result?.text !== "string") {
           throw new Error(`to-mcp-app: the open handler of "${app.name}" must return { text, data? }.`);
         }
@@ -124,7 +138,10 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
           _meta: { ui: { resourceUri: uri, visibility: ["app"] } },
         },
         async (args: Record<string, unknown>, ctx): Promise<CallToolResult> => {
-          const result = await run(known(args, inputSchema), { authInfo: ctx.http?.authInfo });
+          const result = await run(known(args, inputSchema), {
+            userId: await resolveUser(options.getUserId, ctx.http?.authInfo),
+            authInfo: ctx.http?.authInfo,
+          });
           return {
             content: [{ type: "text", text: `${tool} done.` }],
             ...(result?.data === undefined ? {} : { structuredContent: result.data }),
@@ -133,7 +150,15 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
       );
     }
 
-    if (handlers.forward) registerBridge(server, { app: app.name, routes: app.routes, uri, forward: handlers.forward });
+    if (handlers.forward)
+      registerBridge(server, {
+        app: app.name,
+        routes: app.routes,
+        uri,
+        forward: handlers.forward,
+        getUserId: options.getUserId,
+        allow: options.allow,
+      });
   }
 }
 

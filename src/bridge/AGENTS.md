@@ -9,9 +9,9 @@ A change that weakens one needs a superseding ADR first. Each gets a named test 
 | Invariant | Tested in |
 |---|---|
 | The server authorizes every bridged call; app-only visibility is never relied on. | `bridge.server.test.ts` (denied calls never reach `forward`) |
-| Unknown routes are denied; write routes are opt-in. | `routes.server.test.ts` (method rules, `write: true`), `bridge.server.test.ts` (write methods on non-write routes), `test/bridge.e2e.test.ts` |
-| The incoming MCP token never goes upstream. | #13 (Credentials) |
-| Paths pass the reject-first pipeline; upstream URLs are built only by `ctx.send` or `upstream()`, which encode params and assert the base's origin and path prefix. | `routes.server.test.ts`, `bridge.server.test.ts`; `upstream()` comes with #13 |
+| Unknown routes are denied; write routes are opt-in. | `routes.server.test.ts` (method rules, `write: true`), `bridge.server.test.ts` (write methods on non-write routes, `allow`, a missing user), `test/bridge.e2e.test.ts` |
+| The incoming MCP token never goes upstream. | `bridge.server.test.ts` (`ctx.send` and `ctx.fetch` refuse it in a header, the URL or a body; no redirects) |
+| Paths pass the reject-first pipeline; upstream URLs are built only by `ctx.send` or `upstream()`, which encode params and assert the base's origin and path prefix. `ctx.fetch` sends only to a URL `upstream()` made. | `routes.server.test.ts`, `upstream.server.test.ts`, `bridge.server.test.ts` |
 | Headers pass the allowlists in both directions. | `bridge.server.test.ts`, `test/bridge.e2e.test.ts` |
 | Logs hold route id, method, status, latency and a hashed user id, nothing more. | #14 (Limits and logging) |
 
@@ -19,5 +19,6 @@ A change that weakens one needs a superseding ADR first. Each gets a named test 
 
 - `bridge.contract.ts`: the wire format and both header allowlists, shared so the View and the server cannot drift.
 - `routes.server.ts`: reject-first matching (ADR 0009). Matching happens only on the server, never in the View.
-- `bridge.server.ts`: the tool, `forward` and `ctx.send`. Upstream HTTP errors are results, bridge failures are errors (ADR 0010).
+- `bridge.server.ts`: the tool, its hints, `getUserId`, `allow`, `forward` and `ctx.send`.
+- `upstream.server.ts`: `upstream()` and the guarded `ctx.fetch`. Upstream HTTP errors are results, bridge failures are errors (ADR 0010).
 - `bridge.client.ts`: the interceptor (ADR 0008). It filters headers too, but only the server's filter counts.

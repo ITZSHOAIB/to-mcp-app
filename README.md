@@ -241,7 +241,7 @@ forward: async (req, ctx) => {
 | Field | What it is |
 |---|---|
 | `ctx.send(base, init?)` | Sends the request to `base` plus the route's own path, with its params, query, method and body. `init` adds headers or overrides fields |
-| `ctx.fetch(url, init?)` | `fetch` for anything else. It follows no redirects and refuses to send the MCP access token |
+| `ctx.fetch(url, init?)` | `fetch` for anything else. `url` must come from `upstream()`. It follows no redirects and refuses to send the MCP access token (in the URL, a header or a body it can read) |
 | `upstream(base, pattern, params, query?)` | Builds an upstream URL from a different path pattern. Params are encoded, so they can't change the path's shape. Import it from `to-mcp-app/server` |
 | `ctx.userId` | From your `getUserId` hook |
 | `ctx.authInfo` | The MCP request's auth info |

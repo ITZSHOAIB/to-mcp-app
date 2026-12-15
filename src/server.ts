@@ -10,4 +10,12 @@ export {
   type RegisterAppsOptions,
   registerApps,
 } from "./app/app.server.js";
-export type { Forward, ForwardContext, ForwardRequest } from "./bridge/bridge.server.js";
+export type {
+  Allow,
+  CallerContext,
+  Forward,
+  ForwardContext,
+  ForwardRequest,
+  GetUserId,
+} from "./bridge/bridge.server.js";
+export { upstream } from "./bridge/upstream.server.js";
