@@ -253,6 +253,7 @@ describe("a View loaded as srcdoc", () => {
       (await fetch("/api/files/1")).status,
       (await fetch("api/files/2")).status,
       (await fetch(new Request("/api/files/3"))).status,
+      (await fetch(new Request("api/files/5"))).status,
       await new Promise<number>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open("GET", "/api/files/4");
@@ -261,7 +262,7 @@ describe("a View loaded as srcdoc", () => {
         xhr.send();
       }),
     ]);
-    expect(statuses).toEqual(["about:srcdoc", 200, 200, 200, 200]);
-    expect(seen.map((request) => request.url)).toEqual([1, 2, 3, 4].map((id) => `/api/files/${id}`));
+    expect(statuses).toEqual(["about:srcdoc", 200, 200, 200, 200, 200]);
+    expect(seen.map((request) => request.url)).toEqual([1, 2, 3, 5, 4].map((id) => `/api/files/${id}`));
   });
 });

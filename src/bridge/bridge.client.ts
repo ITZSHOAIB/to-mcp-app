@@ -86,13 +86,25 @@ export function installBridge(app: string): Bridge {
     });
   }
   interceptor.apply();
+  if (location.protocol === "about:") rebaseRequest();
   return { connect };
 }
 
-/** True for a URL of the View's own origin. An `about:srcdoc` View has two: the virtual one and its parent's. */
+/** True for a URL of the View's own origin, which in an `about:srcdoc` View is the virtual one. */
 function ownOrigin(origin: string): boolean {
   // location.origin is "null" in a sandboxed View; the URL still carries the real one.
-  if (location.protocol !== "about:") return origin === new URL(location.href).origin;
-  // fetch and XHR resolve against the virtual base; `new Request()` resolves against the parent page's URL.
-  return origin === new URL(VIRTUAL_BASE).origin || origin === new URL(document.baseURI).origin;
+  return origin === new URL(location.protocol === "about:" ? VIRTUAL_BASE : location.href).origin;
+}
+
+/**
+ * Resolves a `new Request()` URL against the virtual base, as fetch and XHR do: an `about:srcdoc` document
+ * would otherwise use its parent page's URL, path and all.
+ */
+function rebaseRequest() {
+  globalThis.Request = new Proxy(globalThis.Request, {
+    construct(target, [input, init], newTarget) {
+      const url = typeof input === "string" ? new URL(input, VIRTUAL_BASE) : input;
+      return Reflect.construct(target, [url, init], newTarget);
+    },
+  });
 }

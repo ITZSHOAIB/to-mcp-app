@@ -1,7 +1,7 @@
 // The bridge's caps and time budget. Over one is an explicit error, never a cut-off body.
 
 export type Limits = {
-  /** The largest request body, in UTF-8 bytes. */
+  /** The largest request body, in bytes: UTF-8 for text, the raw bytes for binary. */
   requestBytes: number;
   /** The largest upstream response body, in bytes. */
   responseBytes: number;

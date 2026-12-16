@@ -41,8 +41,8 @@ export type CallerContext = {
 export type ForwardContext = CallerContext & {
   /**
    * Sends the request to `base` plus the route's own path, with its params encoded, its query, its method and
-   * its body. `init` adds headers or overrides fields, but not the method or redirects: the route's method is
-   * sent and redirects are not followed. It refuses to send the MCP access token as it is (in the URL, a header
+   * its body. `init` adds headers or overrides fields, but not the method or redirects: the request's method
+   * (the route's, or HEAD on a GET route) is sent and redirects are not followed. It refuses to send the MCP access token as it is (in the URL, a header
    * or a body it can read), not an encoded copy of it such as base64.
    */
   send(base: string, init?: RequestInit): Promise<Response>;

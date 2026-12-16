@@ -44,7 +44,8 @@ export async function startHost(): Promise<Host> {
   return {
     async open() {
       const tab = await browser.newPage();
-      await tab.goto(url);
+      // Not at the root, as a chat page is not: a srcdoc View inherits this path as its base URL.
+      await tab.goto(`${url}chat/abc/`);
       return tab;
     },
     serve(view) {
