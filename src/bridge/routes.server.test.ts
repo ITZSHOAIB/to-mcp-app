@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compileRoutes, matchRoute } from "./routes.server.js";
 
@@ -145,5 +148,24 @@ describe("compileRoutes", () => {
     expect(() => compileRoutes("orders", [{ route: "GET /api/orders" }, { route: "GET /api/orders" }])).toThrow(
       /orders.*twice/,
     );
+  });
+});
+
+describe("ReDoS", () => {
+  it("runs on path-to-regexp 9.0.1 or later, which has no known ReDoS", () => {
+    // <package>/dist/index.js, so the package's own package.json is two folders up.
+    const entry = createRequire(import.meta.url).resolve("path-to-regexp");
+    const { version } = JSON.parse(readFileSync(join(entry, "..", "..", "package.json"), "utf8"));
+    const [major = 0, minor = 0, patch = 0] = String(version).split(".").map(Number);
+    expect(major * 1e6 + minor * 1e3 + patch).toBeGreaterThanOrEqual(9_000_001);
+  });
+
+  it("matches a long path made to backtrack in well under a second", () => {
+    // Two params in one segment, the shape of the path-to-regexp ReDoS advisories, with the longest path the tool takes.
+    const twoParams = compileRoutes("orders", [{ route: "GET /api/:from-:to" }]);
+    const path = `/api/${"-".repeat(2040)}x`;
+    const started = performance.now();
+    matchRoute(twoParams, { method: "GET", path, query: [] });
+    expect(performance.now() - started).toBeLessThan(100);
   });
 });

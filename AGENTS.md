@@ -6,7 +6,7 @@ to-mcp-app runs existing React components as MCP Apps, unchanged. Use the words 
 
 - **Scope:** read `docs/prd.md`. A change must move the v1 demo sentence forward; say which part in the PR. Anything else waits.
 - **Decisions:** `docs/adr/` records what was decided and why. Follow them; to change one, propose a new ADR that supersedes it.
-- **Bridge, auth or security work:** read `docs/research/bridge-auth-security.md` first. Its threat-model table lists the cases your tests must cover.
+- **Bridge, auth or security work:** read `docs/research/bridge-auth-security.md` first. Its threat-model table lists the cases your tests must cover, and `test/threat-model.test.ts` maps each row to its tests.
 
 ## How to build
 

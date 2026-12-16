@@ -168,6 +168,14 @@ describe("the bridge tool", () => {
     });
   });
 
+  it("never passes an upstream Location header to the View", async () => {
+    const client = await connect((_req, ctx) => ctx.fetch(upstreamUrl(base, "/redirect")));
+    const result = await call(client, {});
+    const { status, headers } = result.structuredContent as { status: number; headers: [string, string][] };
+    expect(status).toBe(302);
+    expect(headers.map(([name]) => name)).not.toContain("location");
+  });
+
   it("passes an upstream 404 through as a result, not an error", async () => {
     const client = await connect(send);
     const result = await call(client, { path: "/api/orders/Z-404" });

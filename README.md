@@ -268,6 +268,7 @@ The token guard on `ctx.send` and `ctx.fetch` looks for the token as it is sent 
 - **Third-party URLs.** Absolute URLs outside your routes fail unless `network.direct` allows their domain.
 - **XHR `timeout` while a call is pending.** It starts counting only once the response arrives, so axios's `timeout` will not cut a slow call short. `limits.timeoutMs` still does.
 - **Synchronous XHR.** It is not intercepted.
+- **`<img>`, `<script>`, CSS `url()` and workers.** They load without the page's `fetch` or XHR, so the bridge never sees them, and the host's CSP blocks other origins. Let the build inline your images and fonts, or use `data:` URLs.
 
 ### GraphQL
 
