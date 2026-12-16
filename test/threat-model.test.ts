@@ -221,6 +221,12 @@ function researchRows(): string[] {
 /** True for a file one of the two vitest configs runs, and so one `Checks / Required` runs. */
 const runsInCi = (file: string) => /^(src\/.+|test\/[^/]+)\.test\.ts$/.test(file);
 
+/** A modifier that keeps a test, or a whole describe, from running. Lint catches `.skip`; this catches the rest. */
+const SWITCHED_OFF = /\b(?:it|test|describe)\s*\.\s*(?:skip|todo|skipIf|runIf)\b/;
+
+/** The title as a test's first argument, as in `it("…"` or `it.each([…])("…"`, not a comment or another string. */
+const asTitle = (title: string) => new RegExp(`\\(\\s*${JSON.stringify(title).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+
 describe("the threat model", () => {
   it("maps every row of the research's table, and no other", () => {
     expect(Object.keys(THREAT_MODEL).sort()).toEqual(researchRows().sort());
@@ -231,7 +237,9 @@ describe("the threat model", () => {
     for (const [file, titles] of Object.entries(tests)) {
       expect(runsInCi(file), file).toBe(true);
       const source = readFileSync(file, "utf8");
-      for (const title of titles) expect(source, `${file}: ${title}`).toContain(JSON.stringify(title));
+      // A switched-off test still holds its title, so a file the map names may switch none off.
+      expect(source, `${file} switches a test off`).not.toMatch(SWITCHED_OFF);
+      for (const title of titles) expect(source, `${file}: ${title}`).toMatch(asTitle(title));
     }
   });
 });
