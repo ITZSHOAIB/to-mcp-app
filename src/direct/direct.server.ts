@@ -28,8 +28,18 @@ export function checkServerUrl(serverUrl: string | undefined, apps: string[]): s
     );
   }
   const url = URL.canParse(serverUrl) ? new URL(serverUrl) : undefined;
-  if (!url || (url.protocol !== "https:" && url.protocol !== "http:") || url.username || url.password) {
-    throw new Error(`to-mcp-app: serverUrl must be the http(s) URL hosts connect to, without credentials.`);
+  // URL parsing drops white space and control characters the hosts would hash, so the origins would be wrong.
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this refuses.
+  if (
+    !url ||
+    /[\s\u0000-\u001f\u007f]/.test(serverUrl) ||
+    (url.protocol !== "https:" && url.protocol !== "http:") ||
+    url.username ||
+    url.password
+  ) {
+    throw new Error(
+      "to-mcp-app: serverUrl must be the http(s) URL hosts connect to, without credentials, spaces or line breaks.",
+    );
   }
   return serverUrl;
 }
@@ -42,9 +52,11 @@ export function printOrigins(serverUrl: string, direct: Record<string, string[]>
   if (printed.has(serverUrl)) return;
   printed.add(serverUrl);
   const { claude, chatgpt } = sandboxOrigins(serverUrl);
+  // Without the query or fragment, which can hold a key.
+  const { origin, pathname } = new URL(serverUrl);
   const upstreams = [...new Set(Object.values(direct).flat())].join(", ");
   console.warn(
-    `to-mcp-app: Views of ${serverUrl} fetch ${upstreams} directly. Allow exactly these origins in CORS, with no credentials:\n` +
+    `to-mcp-app: Views of ${origin}${pathname} fetch ${upstreams} directly. Allow exactly these origins in CORS, with no credentials:\n` +
       `  Claude:  ${claude}\n  ChatGPT: ${chatgpt}`,
   );
 }

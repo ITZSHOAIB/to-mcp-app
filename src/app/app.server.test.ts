@@ -345,19 +345,22 @@ describe("direct fetch", () => {
     expect(() => registerApps(server, { dir, apps: { greeting: noActions } })).toThrow(/"greeting".*serverUrl/);
   });
 
-  it.each(["example.com/mcp", "ftp://example.com/mcp", "https://user:pw@example.com/mcp"])(
-    "refuses the serverUrl %j",
-    async (bad) => {
-      const dir = await build(["https://cdn.example.com"]);
-      const server = new McpServer({ name: "test", version: "0.0.0" });
-      expect(() => registerApps(server, { dir, apps: { greeting: noActions }, serverUrl: bad })).toThrow(/serverUrl/);
-    },
-  );
+  it.each([
+    "example.com/mcp",
+    "ftp://example.com/mcp",
+    "https://user:pw@example.com/mcp",
+    "https://example.com/mcp\n",
+    " https://example.com/mcp",
+  ])("refuses the serverUrl %j", async (bad) => {
+    const dir = await build(["https://cdn.example.com"]);
+    const server = new McpServer({ name: "test", version: "0.0.0" });
+    expect(() => registerApps(server, { dir, apps: { greeting: noActions }, serverUrl: bad })).toThrow(/serverUrl/);
+  });
 
   it("prints both hosts' exact origins once per process, to stderr", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const dir = await build(["https://cdn.example.com"]);
-    const url = "https://printed.example.com/mcp";
+    const url = "https://printed.example.com/mcp?key=s3cret";
     await read({ dir, serverUrl: url });
     await read({ dir, serverUrl: url });
     const printed = warn.mock.calls.map((args) => args.join(" ")).filter((line) => line.includes("printed"));
@@ -367,5 +370,6 @@ describe("direct fetch", () => {
     expect(printed[0]).toContain(claude);
     expect(printed[0]).toContain(chatgpt);
     expect(printed[0]).toContain("https://cdn.example.com");
+    expect(printed[0]).not.toContain("s3cret"); // a query can hold a key
   });
 });
