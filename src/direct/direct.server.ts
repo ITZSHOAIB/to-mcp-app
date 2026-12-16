@@ -20,6 +20,10 @@ export function sandboxOrigins(serverUrl: string): SandboxOrigins {
   };
 }
 
+// URL parsing drops white space and control characters the hosts would hash, so the origins would be wrong.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this refuses.
+const UNSENDABLE = /[\s\u0000-\u001f\u007f]/;
+
 /** The server URL, checked: the origins are only right for the URL the host was given. */
 export function checkServerUrl(serverUrl: string | undefined, apps: string[]): string {
   if (serverUrl === undefined) {
@@ -28,11 +32,9 @@ export function checkServerUrl(serverUrl: string | undefined, apps: string[]): s
     );
   }
   const url = URL.canParse(serverUrl) ? new URL(serverUrl) : undefined;
-  // URL parsing drops white space and control characters the hosts would hash, so the origins would be wrong.
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this refuses.
   if (
     !url ||
-    /[\s\u0000-\u001f\u007f]/.test(serverUrl) ||
+    UNSENDABLE.test(serverUrl) ||
     (url.protocol !== "https:" && url.protocol !== "http:") ||
     url.username ||
     url.password
