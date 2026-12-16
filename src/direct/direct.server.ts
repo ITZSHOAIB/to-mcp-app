@@ -54,11 +54,11 @@ export function printOrigins(serverUrl: string, direct: Record<string, string[]>
   if (printed.has(serverUrl)) return;
   printed.add(serverUrl);
   const { claude, chatgpt } = sandboxOrigins(serverUrl);
-  // Without the query or fragment, which can hold a key.
-  const { origin, pathname } = new URL(serverUrl);
+  // As given, since that is what was hashed, but without the query or fragment, which can hold a key.
+  const shown = serverUrl.split(/[?#]/)[0];
   const upstreams = [...new Set(Object.values(direct).flat())].join(", ");
   console.warn(
-    `to-mcp-app: Views of ${origin}${pathname} fetch ${upstreams} directly. Allow exactly these origins in CORS, with no credentials:\n` +
+    `to-mcp-app: Views of ${shown} fetch ${upstreams} directly. Allow exactly these origins in CORS, with no credentials:\n` +
       `  Claude:  ${claude}\n  ChatGPT: ${chatgpt}`,
   );
 }

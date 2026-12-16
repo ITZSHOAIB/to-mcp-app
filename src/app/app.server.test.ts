@@ -372,4 +372,12 @@ describe("direct fetch", () => {
     expect(printed[0]).toContain("https://cdn.example.com");
     expect(printed[0]).not.toContain("s3cret"); // a query can hold a key
   });
+
+  it("prints the URL as given, without adding the slash URL parsing would", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await read({ dir: await build(["https://cdn.example.com"]), serverUrl: "https://bare.example.com" });
+    const printed = warn.mock.calls.map((args) => args.join(" "));
+    warn.mockRestore();
+    expect(printed.join("\n")).toContain("Views of https://bare.example.com fetch");
+  });
 });
