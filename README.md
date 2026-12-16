@@ -278,6 +278,8 @@ import { Kind, parse } from "graphql";
 
 allow: (req) => {
   if (req.route.id !== "POST /graphql") return true;
+  // JSON only: an API that also reads form bodies could find another operation in the same text.
+  if (!/^application\/json(\s*;\s*charset=utf-8)?$/i.test(req.headers.get("content-type") ?? "")) return false;
   const { query } = JSON.parse(String(req.body));
   return parse(query).definitions.every(
     (def) => def.kind !== Kind.OPERATION_DEFINITION || def.operation === "query",
