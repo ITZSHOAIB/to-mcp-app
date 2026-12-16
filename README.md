@@ -133,7 +133,7 @@ Add your server as a custom connector in Claude, or as a custom MCP server in Ch
 | `props` | yes | Turns the open tool's `data` into the component's props |
 | `wrapper` | no | Providers the component needs (store, query client, router, theme, i18n) |
 | `actions` | no | Callback props, see [Actions](#actions) |
-| `network` | no | Bridge routes and direct fetch, see [Network bridge](#network-bridge) |
+| `network` | no | Bridge `routes`, see [Network bridge](#network-bridge), and `direct` origins, see [Direct fetch](#direct-fetch) |
 | `theme` | no | `false` to skip mapping host theme variables to shadcn/Tailwind variables |
 
 ### Wrapper
@@ -333,16 +333,27 @@ Paths, params, query values, headers, bodies and tokens are never logged. Set `l
 
 ## Direct fetch
 
-For public, credential-free endpoints, or data the bridge can't carry (large files, streams), let the View call a domain directly:
+For public, credential-free endpoints, or data the bridge can't carry (large files, streams), let the View call an upstream itself:
 
 ```ts
 network: {
-  routes: [/* … */],
+  routes: [/* … */], // optional: an app can use direct fetch alone
   direct: ["https://cdn.example.com"],
 },
 ```
 
-The domain is added to the View's Content Security Policy. Your endpoint must allow the host's sandbox origin through CORS, and that origin must be exact: a wildcard such as `*.claudemcpcontent.com` lets every other app on that domain call you. `registerApps` prints the exact origin for Claude and ChatGPT at startup, and sets a stable origin for Claude so the rule keeps working. Send no cookies; the View can't keep secrets.
+```ts
+registerApps(server, {
+  // …
+  serverUrl: "https://shop.example.com/mcp",
+});
+```
+
+- **Exact https origins only.** No path, trailing slash, wildcard or `http:`; anything else fails the build. Each origin goes into the View's Content Security Policy (`connectDomains`), and the bridge lets requests to it through unchanged. Any other origin still fails.
+- **`serverUrl` is required** with direct fetch: give the URL exactly as hosts connect to it. Each host's sandbox origin is a hash of that exact string, so `https://shop.example.com/mcp/` (with a trailing slash) is another origin. A local stdio server has no URL, so it can't use direct fetch.
+- **Allow the sandbox origin, exactly, in your upstream's CORS rules.** `registerApps` prints the Claude and ChatGPT origins once per process, to stderr. Never allow a parent domain such as `*.claudemcpcontent.com`: every other app on it could call you.
+- **Send no credentials.** Don't allow credentials in CORS, and keep no secrets in the View: any script in it can read them. A component that asks for cookies gets a response the browser blocks.
+- **Claude gets a stable origin.** Without one, Claude gives the View a new origin in every conversation, so the library sets `_meta.ui.domain` to Claude's value. ChatGPT derives its own origin from the server URL and reads `ui.domain` as your app's domain for features such as "Open in app"; what it does with Claude's value there is unchecked.
 
 ## What works
 

@@ -1,5 +1,6 @@
 // The View side of the bridge (ADR 0006, 0008): the component's own same-origin fetch and XHR calls go to
-// the app's bridge tool instead of the network. Other http(s) URLs fail; data: and blob: are left alone.
+// the app's bridge tool instead of the network. Its direct-fetch origins, data: and blob: are left alone;
+// other http(s) URLs fail.
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { BatchInterceptor } from "@mswjs/interceptors";
 import { FetchInterceptor } from "@mswjs/interceptors/fetch";
@@ -16,8 +17,11 @@ import {
 
 export type Bridge = { connect(host: App): void };
 
-/** Patches fetch and XMLHttpRequest; call it before any app module loads. Requests wait for `connect`. */
-export function installBridge(app: string): Bridge {
+/**
+ * Patches fetch and XMLHttpRequest; call it before any app module loads. Requests wait for `connect`. Requests to
+ * a `direct` origin go to the network as they are, for the host's CSP to allow (ADR 0012).
+ */
+export function installBridge(app: string, direct: readonly string[] = []): Bridge {
   let connect!: (host: App) => void;
   const connected = new Promise<App>((resolve) => {
     connect = resolve;
@@ -30,7 +34,7 @@ export function installBridge(app: string): Bridge {
   interceptor.on("request", async ({ request, controller }) => {
     const url = new URL(request.url);
     // data: and blob: URLs never reach a network.
-    if (url.protocol !== "http:" && url.protocol !== "https:") return;
+    if ((url.protocol !== "http:" && url.protocol !== "https:") || direct.includes(url.origin)) return;
     const fail = (why: string) => {
       console.warn(`to-mcp-app: ${request.method} ${url.pathname} failed: ${why}`);
       controller.errorWith(new TypeError("Failed to fetch"));

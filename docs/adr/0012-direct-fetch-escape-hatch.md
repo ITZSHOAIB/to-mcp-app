@@ -5,3 +5,6 @@ A View may fetch a backend directly through CSP `connectDomains` only when the a
 ## Consequences
 
 - When direct fetch is enabled, the library sets `_meta.ui.domain` on the View resource. The spike showed Claude otherwise gives the View a different `<hash>.claudemcpcontent.com` origin per conversation, which no exact CORS rule can name. ChatGPT's origin stayed the same across runs.
+- `ui.domain` is host-specific, and one View resource serves every host. The library sets Claude's value. ChatGPT now derives the View's origin from the server URL whatever `ui.domain` says, and reads `ui.domain` as the app's own domain ("Open in app"); its handling of Claude's value is on the release checklist.
+- The library needs the server's exact URL (`registerApps({ serverUrl })`) to compute both origins, so direct fetch is not available to a local stdio server.
+- Direct origins are exact https origins, without wildcards: each is let through the View's bridge as well as its CSP.

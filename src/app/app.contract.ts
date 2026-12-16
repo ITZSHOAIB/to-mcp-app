@@ -3,6 +3,7 @@
 import type { ComponentType, ReactNode } from "react";
 import type { input as ZodInput, ZodObject } from "zod";
 import type { BridgeRoute } from "../bridge/bridge.contract.js";
+import { isDirectOrigin } from "../direct/direct.contract.js";
 
 /** The names of the props that are callbacks. */
 export type CallbackProps<P> = {
@@ -29,11 +30,18 @@ export type AppConfig<P, D, A extends string = string, I extends ZodObject = Zod
   actions?: { [Prop in A]: ToolAction | ConversationAction };
   /** Providers the component needs (store, query client, memory router). Wraps it inside the View. */
   wrapper?: ComponentType<{ children: ReactNode }>;
-  /**
-   * The component's own `fetch` and XHR calls to these routes reach the server's `forward` hook. A same-origin
-   * request that matches no route fails the way a network error does.
-   */
-  network?: { routes: BridgeRoute[] };
+  network?: {
+    /**
+     * The component's own `fetch` and XHR calls to these routes reach the server's `forward` hook. A same-origin
+     * request that matches no route fails the way a network error does.
+     */
+    routes?: BridgeRoute[];
+    /**
+     * Exact https origins the View may fetch itself (direct fetch), for public, credential-free data. Each goes into
+     * the View's CSP, and its upstream must allow the host's sandbox origin through CORS. Needs `serverUrl` on the server.
+     */
+    direct?: string[];
+  };
   /** `false` keeps the component's own styles: no host theme, shadcn variables or host fonts. */
   theme?: false;
 };
@@ -102,6 +110,13 @@ export function toMcpApp<
     if (!ACTION_PROP.test(prop)) {
       throw new Error(
         `to-mcp-app: action "${prop}" of app "${config.name}" must be a plain prop name; it becomes part of a tool name.`,
+      );
+    }
+  }
+  for (const origin of config.network?.direct ?? []) {
+    if (!isDirectOrigin(origin)) {
+      throw new Error(
+        `to-mcp-app: network.direct of app "${config.name}" lists ${JSON.stringify(origin)}; give an exact https origin, like "https://cdn.example.com".`,
       );
     }
   }

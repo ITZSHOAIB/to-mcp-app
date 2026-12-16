@@ -74,7 +74,11 @@ export async function openApp(
 ): Promise<{ page: Page; view: FrameLocator }> {
   const dir = await buildFixture(fixture);
   const server = new McpServer({ name: "e2e", version: "0.0.0" });
-  registerApps(server, { dir, apps: { [app]: { open: () => ({ text: `Opened ${app}.`, data }), actions, forward } } });
+  registerApps(server, {
+    dir,
+    apps: { [app]: { open: () => ({ text: `Opened ${app}.`, data }), actions, forward } },
+    serverUrl: "https://mcp.test/mcp",
+  });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
   const client = new Client({ name: "e2e-host", version: "0.0.0" });
