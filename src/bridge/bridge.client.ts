@@ -16,7 +16,7 @@ import {
 
 export type Bridge = { connect(host: App): void };
 
-/** Patches fetch and XMLHttpRequest; call it before the component renders. Requests wait for `connect`. */
+/** Patches fetch and XMLHttpRequest; call it before any app module loads. Requests wait for `connect`. */
 export function installBridge(app: string): Bridge {
   let connect!: (host: App) => void;
   const connected = new Promise<App>((resolve) => {

@@ -100,3 +100,13 @@ it("denies a write action on a route nobody marked, without reaching the API", a
     .toBe("Delete failed: TypeError: Failed to fetch");
   expect(seen.map((request) => request.method)).not.toContain("DELETE");
 });
+
+it("carries requests made with a fetch and XMLHttpRequest the component took hold of as it loaded", async () => {
+  seen.length = 0;
+  const { view } = await openApp(host, "captured", "captured", { heading: "Your orders" }, {}, forward);
+  await expect.poll(() => view.getByRole("status").textContent(), { timeout: 10_000 }).toBe('200 {"id":"A-100"}');
+  await expect
+    .poll(() => view.getByRole("listitem").allTextContents(), { timeout: 10_000 })
+    .toEqual(["A-100", "B-200"]);
+  expect(seen.map((request) => request.url).sort()).toEqual(["/api/orders/A-100", "/api/orders?status=open"]);
+});

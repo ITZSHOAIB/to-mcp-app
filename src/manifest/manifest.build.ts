@@ -41,10 +41,13 @@ const STUB = "\0to-mcp-app:stub";
 // Set while this plugin runs nested builds, so the copy a config file creates stays inert.
 const NESTED = "TO_MCP_APP_NESTED";
 
-// The View runtime, next to this file: .js once published, .tsx when run from source.
-const RUNTIME = [".js", ".tsx"]
-  .map((ext) => fileURLToPath(new URL(`../app/app.client${ext}`, import.meta.url)))
-  .find((file) => existsSync(file));
+// The View runtime's modules, found from this file: .js once published, .ts or .tsx when run from source.
+const runtimeFile = (path: string) =>
+  [".js", ".ts", ".tsx"]
+    .map((ext) => fileURLToPath(new URL(`${path}${ext}`, import.meta.url)))
+    .find((file) => existsSync(file));
+const RUNTIME = runtimeFile("../app/app.client");
+const BRIDGE = runtimeFile("../bridge/bridge.client");
 
 export function mcpApps(options: McpAppsOptions): Plugin {
   if (process.env[NESTED]) return { name: `${NAME}:nested` };
@@ -91,7 +94,7 @@ async function buildApps(options: McpAppsOptions, config: ResolvedConfig, base: 
   const views: { app: AppDefinition; entry: ManifestApp; html: string }[] = [];
   for (const { file, app } of apps) {
     const entry = manifestEntryOf(app, rel(root, file));
-    views.push({ app, entry, html: await buildView(file, app.config.name, root, base) });
+    views.push({ app, entry, html: await buildView(file, entry, root, base) });
   }
 
   await mkdir(outDir, { recursive: true });
@@ -200,18 +203,30 @@ async function loadApp(file: string, root: string, base: InlineConfig): Promise<
   return loaded.default;
 }
 
-async function buildView(file: string, name: string, root: string, base: InlineConfig): Promise<string> {
-  if (!RUNTIME) throw new Error(`${NAME}: the View runtime is missing from the installed package.`);
+async function buildView(file: string, app: ManifestApp, root: string, base: InlineConfig): Promise<string> {
+  if (!RUNTIME || !BRIDGE) throw new Error(`${NAME}: the View runtime is missing from the installed package.`);
+  const { name } = app;
+  const bridged = app.routes.length > 0;
   // Real files under node_modules/.to-mcp-app, like Vite's own cache, so every plugin sees ordinary paths.
   const work = join(root, "node_modules", ".to-mcp-app", name);
   await mkdir(work, { recursive: true });
   const entry = join(work, "entry.tsx");
   const page = join(work, "index.html");
+  // Imports are evaluated in order, so the bridge patches fetch and XMLHttpRequest from a module of its
+  // own, imported first: the app's modules may take hold of them as they load (ADR 0008).
+  if (bridged) {
+    await writeFile(
+      join(work, "bridge.ts"),
+      `import { installBridge } from ${JSON.stringify(normalizePath(BRIDGE))};\n` +
+        `export const bridge = installBridge(${JSON.stringify(name)});\n`,
+    );
+  }
   await writeFile(
     entry,
-    `import { mountApp } from ${JSON.stringify(normalizePath(RUNTIME))};\n` +
+    (bridged ? 'import { bridge } from "./bridge.ts";\n' : "") +
+      `import { mountApp } from ${JSON.stringify(normalizePath(RUNTIME))};\n` +
       `import app from ${JSON.stringify(normalizePath(file))};\n` +
-      "mountApp(app);\n",
+      `mountApp(app${bridged ? ", bridge" : ""});\n`,
   );
   await writeFile(
     page,
@@ -224,7 +239,8 @@ async function buildView(file: string, name: string, root: string, base: InlineC
   const output = await nested(() =>
     build(
       mergeConfig(base, {
-        plugins: [fixInterceptors(), viteSingleFile()],
+        // Only a bridged View holds the interceptor library, so only its build has source to fix.
+        plugins: [...(bridged ? [fixInterceptors()] : []), viteSingleFile()],
         build: { write: false, emptyOutDir: false, modulePreload: false, rollupOptions: { input: page } },
       }),
     ),
