@@ -849,3 +849,147 @@ describe("onLog", () => {
     expect(result.structuredContent).toMatchObject({ status: 200 });
   });
 });
+
+describe("HEAD", () => {
+  it("is carried by a GET route: forward sees HEAD, ctx.send sends HEAD, and no body comes back", async () => {
+    let method: string | undefined;
+    const client = await connect((req, ctx) => {
+      method = req.method;
+      return ctx.send(base);
+    });
+    const result = await call(client, { method: "HEAD" });
+    expect(method).toBe("HEAD");
+    expect(received.method).toBe("HEAD");
+    expect(result.structuredContent).toMatchObject({ status: 200, body: { encoding: "utf8", data: "" } });
+  });
+
+  it("returns no body and ignores the cap even when forward answers with one", async () => {
+    const client = await connect(() => new Response("x".repeat(100)), { limits: { responseBytes: 10 } });
+    const result = await call(client, { method: "HEAD" });
+    expect(result.structuredContent).toMatchObject({ status: 200, body: { data: "" } });
+  });
+
+  it.each([
+    ["on a write-only route", { path: "/api/orders/A-100/refund" }],
+    ["with a body", { body: "{}" }],
+  ])("is denied %s", async (_, args) => {
+    const forward = vi.fn(send);
+    const client = await connect(forward);
+    const result = await call(client, { method: "HEAD", ...args });
+    expect(JSON.stringify(result.content)).toMatch(/route_denied/);
+    expect(forward).not.toHaveBeenCalled();
+  });
+});
+
+describe("binary bodies", () => {
+  const bytes = new Uint8Array([0, 255, 254, 137, 80, 78, 71, 13, 10, 128]);
+  const base64 = Buffer.from(bytes).toString("base64");
+  const write = { method: "POST", path: "/api/orders/A-100/refund" };
+
+  it("returns a body that is not UTF-8 as base64, byte for byte", async () => {
+    const client = await connect(() => new Response(bytes));
+    const result = await call(client, {});
+    expect(result.structuredContent).toMatchObject({ body: { encoding: "base64", data: base64 } });
+  });
+
+  it("keeps a byte order mark in a text body", async () => {
+    const client = await connect(() => new Response(new Uint8Array([0xef, 0xbb, 0xbf, 0x61])));
+    const result = await call(client, {});
+    expect(result.structuredContent).toMatchObject({ body: { encoding: "utf8", data: "﻿a" } });
+  });
+
+  it("counts the response cap in bytes, not in base64 characters", async () => {
+    const client = await connect(() => new Response(bytes), { limits: { responseBytes: bytes.length } });
+    expect((await call(client, {})).isError).toBeFalsy();
+  });
+
+  it("hands forward a binary request body as bytes, and ctx.send sends them unchanged", async () => {
+    let body: unknown;
+    let sent: Buffer | undefined;
+    const echo = createServer(async (req, res) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      sent = Buffer.concat(chunks);
+      res.end();
+    });
+    await new Promise<void>((resolve) => echo.listen(0, "127.0.0.1", resolve));
+    const client = await connect((req, ctx) => {
+      body = req.body;
+      return ctx.send(`http://127.0.0.1:${(echo.address() as AddressInfo).port}`);
+    });
+    await call(client, { ...write, body: base64, bodyEncoding: "base64" });
+    echo.close();
+    expect(body).toEqual(bytes);
+    expect([...(sent ?? [])]).toEqual([...bytes]);
+  });
+
+  it("hands forward a base64 body that is valid UTF-8 as a string", async () => {
+    let body: unknown;
+    const client = await connect((req) => {
+      body = req.body;
+      return new Response();
+    });
+    await call(client, { ...write, body: Buffer.from("né").toString("base64"), bodyEncoding: "base64" });
+    expect(body).toBe("né");
+  });
+
+  it("counts the request cap in decoded bytes", async () => {
+    const client = await connect(() => new Response(), { limits: { requestBytes: bytes.length } });
+    expect((await call(client, { ...write, body: base64, bodyEncoding: "base64" })).isError).toBeFalsy();
+    const over = Buffer.alloc(bytes.length + 1, 255).toString("base64");
+    const result = await call(client, { ...write, body: over, bodyEncoding: "base64" });
+    expect(JSON.stringify(result.content)).toMatch(/request_too_large/);
+  });
+
+  it.each(["not base64!", "YWJj\n", "YW=j", "YQ", "YR=="])("denies the malformed base64 %j", async (body) => {
+    const forward = vi.fn(send);
+    const client = await connect(forward);
+    const result = await call(client, { ...write, body, bodyEncoding: "base64" });
+    expect(JSON.stringify(result.content)).toMatch(/route_denied/);
+    expect(forward).not.toHaveBeenCalled();
+  });
+
+  it("refuses to send the MCP token inside a binary body", async () => {
+    const client = await connect(send, { auth: authInfo });
+    const before = hits;
+    const body = Buffer.concat([Buffer.from([255, 0]), Buffer.from(token)]).toString("base64");
+    const result = await call(client, { ...write, body, bodyEncoding: "base64" });
+    expect(JSON.stringify(result.content)).toMatch(/forward_failed/);
+    expect(hits).toBe(before);
+  });
+});
+
+describe("a response the View could not rebuild", () => {
+  it("is forward_failed, not a result", async () => {
+    const client = await connect(() => Response.error());
+    expect(JSON.stringify((await call(client, {})).content)).toMatch(/forward_failed/);
+  });
+});
+
+describe("cancellation", () => {
+  it("aborts ctx.signal and logs the call as cancelled", async () => {
+    const entries: { status: unknown }[] = [];
+    let started!: (signal: AbortSignal) => void;
+    const running = new Promise<AbortSignal>((resolve) => {
+      started = resolve;
+    });
+    const client = await connect(
+      (_req, ctx) => {
+        started(ctx.signal);
+        return new Promise<Response>(() => {});
+      },
+      { onLog: (entry) => entries.push(entry) },
+    );
+    const cancel = new AbortController();
+    const result = client.callTool(
+      { name: "orders__fetch", arguments: { method: "GET", path: "/api/orders/A-100", query: [], headers: {} } },
+      { signal: cancel.signal },
+    );
+    result.catch(() => {});
+    const signal = await running;
+    cancel.abort();
+    await expect(result).rejects.toThrow();
+    await expect.poll(() => entries.map((entry) => entry.status)).toEqual(["cancelled"]);
+    expect(signal.aborted).toBe(true);
+  });
+});

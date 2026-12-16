@@ -20,6 +20,7 @@ import {
 import { viteSingleFile } from "vite-plugin-singlefile";
 import { z } from "zod";
 import { type AppDefinition, isAppDefinition, isToolAction } from "../app/app.contract.js";
+import { fixInterceptors } from "../bridge/interceptors.build.js";
 import {
   actionToolName,
   MANIFEST_FILE,
@@ -223,7 +224,7 @@ async function buildView(file: string, name: string, root: string, base: InlineC
   const output = await nested(() =>
     build(
       mergeConfig(base, {
-        plugins: [viteSingleFile()],
+        plugins: [fixInterceptors(), viteSingleFile()],
         build: { write: false, emptyOutDir: false, modulePreload: false, rollupOptions: { input: page } },
       }),
     ),

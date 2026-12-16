@@ -1,10 +1,18 @@
 // The View side of the bridge (ADR 0006, 0008): the component's own same-origin fetch and XHR calls go to
-// the app's bridge tool instead of the network. Other URLs are left alone, for the host's CSP to block.
+// the app's bridge tool instead of the network. Other http(s) URLs fail; data: and blob: are left alone.
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { BatchInterceptor } from "@mswjs/interceptors";
 import { FetchInterceptor } from "@mswjs/interceptors/fetch";
 import { XMLHttpRequestInterceptor } from "@mswjs/interceptors/XMLHttpRequest";
-import { type BridgeResponse, bridgeToolName, REQUEST_HEADERS } from "./bridge.contract.js";
+import {
+  type BridgeResponse,
+  bridgeToolName,
+  encodeBody,
+  fromBase64,
+  NULL_BODY_STATUSES,
+  REQUEST_HEADERS,
+  VIRTUAL_BASE,
+} from "./bridge.contract.js";
 
 export type Bridge = { connect(host: App): void };
 
@@ -21,44 +29,70 @@ export function installBridge(app: string): Bridge {
   });
   interceptor.on("request", async ({ request, controller }) => {
     const url = new URL(request.url);
-    // location.origin is "null" in a sandboxed View; the URL still carries the real one.
-    if (url.origin !== new URL(location.href).origin) return;
+    // data: and blob: URLs never reach a network.
+    if (url.protocol !== "http:" && url.protocol !== "https:") return;
+    const fail = (why: string) => {
+      console.warn(`to-mcp-app: ${request.method} ${url.pathname} failed: ${why}`);
+      controller.errorWith(new TypeError("Failed to fetch"));
+    };
+    if (!ownOrigin(url.origin)) return fail(`${url.origin} is not one the bridge carries`);
+    // A throw from here would reach the component as a made-up 500 with the stack in it.
+    try {
+      const response = await carry(request, url);
+      // An aborted request has been failed already; answering it again would throw.
+      if (!request.signal.aborted) controller.respondWith(response);
+    } catch (error) {
+      if (!request.signal.aborted) fail((error as Error).message);
+    }
+  });
 
+  /** The bridge tool's answer to a request, as a `Response`. Aborting the request cancels the call. */
+  async function carry(request: Request, url: URL): Promise<Response> {
     const headers: Record<string, string> = {};
     request.headers.forEach((value, name) => {
       if (REQUEST_HEADERS.has(name)) headers[name] = value;
     });
     // Only write methods carry a body; a route that is not a write route refuses one.
-    const body = request.method === "GET" || request.method === "HEAD" ? "" : await request.clone().text();
+    const bodiless = request.method === "GET" || request.method === "HEAD";
+    const bytes = bodiless ? undefined : new Uint8Array(await request.clone().arrayBuffer());
+    const body = bytes?.length ? encodeBody(bytes) : undefined;
     const host = await connected;
-    const result = await host
-      .callServerTool({
+    request.signal.throwIfAborted();
+    const result = await host.callServerTool(
+      {
         name: bridgeToolName(app),
         arguments: {
           method: request.method,
           path: url.pathname,
           query: [...url.searchParams],
           headers,
-          ...(body ? { body } : {}),
+          ...(body ? { body: body.data } : {}),
+          ...(body?.encoding === "base64" ? { bodyEncoding: body.encoding } : {}),
         },
-      })
-      .catch(() => undefined);
-
-    const response = result?.structuredContent as BridgeResponse | undefined;
-    if (!result || result.isError || !response) {
-      const why = result?.content?.[0]?.type === "text" ? result.content[0].text : "no answer from the host";
-      console.warn(`to-mcp-app: ${request.method} ${url.pathname} failed: ${why}`);
-      controller.errorWith(new TypeError("Failed to fetch"));
-      return;
-    }
-    controller.respondWith(
-      new Response(response.body.data, {
-        status: response.status,
-        statusText: response.statusText,
-        headers: response.headers,
-      }),
+      },
+      { signal: request.signal },
     );
-  });
+    const answer = result.structuredContent as BridgeResponse | undefined;
+    if (result.isError || !answer) {
+      throw new Error(result.content?.[0]?.type === "text" ? result.content[0].text : "no answer from the host");
+    }
+    const empty = request.method === "HEAD" || NULL_BODY_STATUSES.has(answer.status);
+    const data = answer.body.encoding === "base64" ? fromBase64(answer.body.data) : answer.body.data;
+    if (data === undefined) throw new Error("the response body is not base64");
+    return new Response(empty ? null : data, {
+      status: answer.status,
+      statusText: answer.statusText,
+      headers: answer.headers,
+    });
+  }
   interceptor.apply();
   return { connect };
+}
+
+/** True for a URL of the View's own origin. An `about:srcdoc` View has two: the virtual one and its parent's. */
+function ownOrigin(origin: string): boolean {
+  // location.origin is "null" in a sandboxed View; the URL still carries the real one.
+  if (location.protocol !== "about:") return origin === new URL(location.href).origin;
+  // fetch and XHR resolve against the virtual base; `new Request()` resolves against the parent page's URL.
+  return origin === new URL(VIRTUAL_BASE).origin || origin === new URL(document.baseURI).origin;
 }

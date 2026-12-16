@@ -23,7 +23,13 @@ describe("matchRoute", () => {
     expect(get("/api/customers")).toBeUndefined();
   });
 
-  it.each(["PUT", "PATCH", "HEAD", "OPTIONS", "get", "post"])("denies %s, a method no route declares", (method) => {
+  it("carries HEAD on a GET route, with its params and query keys", () => {
+    expect(matchRoute(routes, { method: "HEAD", path: "/api/orders/A-100", query: [] })?.params).toEqual({
+      id: "A-100",
+    });
+  });
+
+  it.each(["PUT", "PATCH", "OPTIONS", "get", "head", "post"])("denies %s, a method no route declares", (method) => {
     expect(matchRoute(routes, { method, path: "/api/orders/A-100", query: [] })).toBeUndefined();
   });
 

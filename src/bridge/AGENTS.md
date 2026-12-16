@@ -24,4 +24,5 @@ A change that weakens one needs a superseding ADR first. Each gets a named test 
 - `limits.server.ts`: the body caps and the time budget of one call. Both are checked on the server only.
 - `log.server.ts`: the log entry, built field by field, and the user id hash.
 - `upstream.server.ts`: `upstream()` and the guarded `ctx.fetch`. The token guard looks for the token as sent (URL, header values, readable bodies), not in an encoding of it such as base64.
-- `bridge.client.ts`: the interceptor (ADR 0008). It filters headers too, but only the server's filter counts.
+- `bridge.client.ts`: the interceptor (ADR 0008). It filters headers too, but only the server's filter counts. Its request listener must not throw: the interceptor turns a throw into a 500 whose body holds the stack.
+- `interceptors.build.ts`: three source fixes to `@mswjs/interceptors` made while a View is built (relative URLs in `about:srcdoc`, lossy XHR blobs). Check them on every upgrade of the pin and drop what upstream fixed.

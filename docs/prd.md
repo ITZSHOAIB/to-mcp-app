@@ -45,7 +45,7 @@ MCP Apps let a server show interactive UI in Claude, ChatGPT and other hosts. Ex
 - A dev host or emulator; docs point to the ext-apps basic host, MCP Inspector and MCPJam.
 - A token store or OAuth client ([ADR 0007](adr/0007-no-token-passthrough.md)).
 - Built-in rate limiting (a hook only).
-- In v1, later if needed: a shared bundle across apps, a guideline lint, a Skybridge adapter, streaming, binary and file transfer through the bridge.
+- In v1, later if needed: a shared bundle across apps, a guideline lint, a Skybridge adapter, streaming, and file transfer through the bridge beyond its body caps (binary bodies within them are carried).
 
 ## What works
 
@@ -61,7 +61,7 @@ The component is bundled and runs as an ordinary React app in the View, so how c
 | The app's auth context ("current user") | Wrapper fills it from a tool result or a bridged route |
 | `import.meta.env` / `process.env` | Supplied at build time |
 | Relative image and font URLs | Inlined by the build |
-| GraphQL (`POST /graphql`) | Open: see the spike questions |
+| GraphQL (`POST /graphql`) | Works through the bridge as an opt-in write route; the bridge does not parse operations |
 | WebSockets, SSE, subscriptions | Direct fetch only |
 | Next.js Server Components, server actions, `next/image`, `next/link` | Not supported; client components only |
 | `localStorage`, popups, `window.open` | Limited by the host sandbox |
@@ -102,7 +102,7 @@ Sources, measurements and the full threat model: [docs/research/bridge-auth-secu
 
 ## Plan
 
-1. **Spike** (throwaway; done 2026-12-12, see Spike outcome): the network bridge on real Claude and ChatGPT, with a deliberately complex component: nested children, a custom hook, a context provider, React Query fetching through the bridge, and router hooks. It must answer the open questions below.
+1. **Spike** (throwaway; done 2026-12-12, see Spike outcome): the network bridge on real Claude and ChatGPT, with a deliberately complex component: nested children, a custom hook, a context provider, React Query fetching through the bridge, and router hooks. It answered the questions open at the time.
 2. **README-first API**: write the README as if v1 shipped (`toMcpApp` config, server helper, Vite plugin, bridge routes) and review it as one PR before implementation.
 3. **Epics**: [App #2](https://github.com/ITZSHOAIB/to-mcp-app/issues/2), [Bridge #3](https://github.com/ITZSHOAIB/to-mcp-app/issues/3) and [Release #4](https://github.com/ITZSHOAIB/to-mcp-app/issues/4), each a checklist of vertical slices derived backwards from the demo sentence.
 4. **Build** slice by slice through the quality gate.
@@ -116,7 +116,3 @@ The spike (2026-12-12) ran an unmodified, deliberately complex component through
 - **Direct fetch sets `ui.domain`.** Claude's sandbox origin otherwise changes per conversation, so exact-origin CORS cannot work ([ADR 0012](adr/0012-direct-fetch-escape-hatch.md)).
 - **No result-size workaround needed.** View-initiated calls returned 1,000,000 characters on both hosts; the 96 KB response cap stays a safety default, not a host limit.
 - **Tooling pins.** TypeScript 6.0.x (dependency-cruiser does not support 7.0), plus `packageManager` and `engines` in `package.json`.
-
-## Open questions
-
-1. GraphQL sends reads as `POST /graphql`, which the read-only default blocks, while marking it a write route also allows mutations. Do routes parse the GraphQL operation type, or is GraphQL an opt-in write route with docs? Decided when the first GraphQL user appears or during the bridge epic, whichever comes first.
