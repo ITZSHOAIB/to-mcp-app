@@ -4,7 +4,7 @@ Any MCP client with a token can call `<app>__fetch`, so every call is untrusted 
 
 ## Security invariants
 
-A change that weakens one needs a superseding ADR first. Each gets a named test in the slice that builds it. `test/threat-model.test.ts` maps every row of the research's threat-model table to its tests, and to what lies outside the library and why; it fails when a row or a named test changes, so update it with them.
+A change that weakens one needs a superseding ADR first. Each gets a named test in the slice that builds it. `test/threat-model.test.ts` maps every row of the research's threat-model table to its tests, and to what lies outside the library and why; it fails when a row or a named test changes, so update it with them. A test run fails when any test ends skipped or todo (`test/no-skips.ts`), so a mapped test cannot be switched off unseen.
 
 | Invariant | Tested in |
 |---|---|
