@@ -241,11 +241,11 @@ forward: async (req, ctx) => {
 | Field | What it is |
 |---|---|
 | `ctx.send(base, init?)` | Sends the request to `base` plus the route's own path, with its params, query, method and body. `init` adds headers or overrides fields |
-| `ctx.fetch(url, init?)` | `fetch` for anything else. It follows no redirects and refuses to send the MCP access token |
+| `ctx.fetch(url, init?)` | `fetch` for anything else. `url` must come from `upstream()`. It follows no redirects and refuses to send the MCP access token (in the URL, a header or a body it can read) |
 | `upstream(base, pattern, params, query?)` | Builds an upstream URL from a different path pattern. Params are encoded, so they can't change the path's shape. Import it from `to-mcp-app/server` |
 | `ctx.userId` | From your `getUserId` hook |
 | `ctx.authInfo` | The MCP request's auth info |
-| `ctx.signal` | Aborts when the request times out |
+| `ctx.signal` | Aborts when the call runs out of time or the MCP request is cancelled |
 
 `forward` returns a `Response`. Its status reaches the component unchanged: a 404 from your API is a `Response` with `ok === false`, not a network error.
 
@@ -257,12 +257,14 @@ Your API's credentials stay on your server. to-mcp-app never forwards the MCP ac
 2. **Token exchange (RFC 8693)**, when your identity provider supports it.
 3. **A service credential plus the user id**, only for your own API, which then trusts your MCP server to say who the user is.
 
-`getUserId` must return a real user id from your auth. The token's `clientId` names the AI host (for example Claude), not the user.
+`getUserId` must return a real user id from your auth. The token's `clientId` names the AI host (for example Claude), not the user. With a `getUserId` hook, a call it names no user for is refused, in every handler. Without one, `ctx.userId` is `undefined`: set the hook on any server with per-user data.
+
+The token guard on `ctx.send` and `ctx.fetch` looks for the token as it is sent (in the URL, a header value or a body it can read). It cannot see an encoded copy, such as base64, so never build credentials from `ctx.authInfo.token`.
 
 ### What the bridge won't do
 
 - **Streaming, SSE, WebSockets.** Use [direct fetch](#direct-fetch).
-- **Bodies over the limits** (default 1 MB request, 96 KB response). Raise them, or use direct fetch for files.
+- **Bodies over the [limits](#limits-and-hooks)** (default 1 MB request, 96 KB response). Raise them, or use direct fetch for files.
 - **Third-party URLs.** Absolute URLs outside your routes fail unless `network.direct` allows their domain.
 
 ### Limits and hooks
@@ -273,11 +275,40 @@ registerApps(server, {
   limits: { requestBytes: 1_000_000, responseBytes: 96_000, timeoutMs: 20_000 },
   allow: async (req, ctx) => rateLimiter.take(ctx.userId ?? "anonymous"),
   onLog: (entry) => logger.info(entry),
+  logSecret: process.env.LOG_SECRET,
 });
 ```
 
-- `allow` runs before `forward` on every bridged request. Return `false` to refuse it: use it for rate limits and per-route scope checks. There is no built-in rate limiter, because an in-memory one is wrong on more than one server instance.
-- `onLog` receives route id, method, status, latency and a hashed user id. Never bodies, query values, headers or tokens.
+- `allow` runs before `forward` on every bridged request (not before tool actions: authorize those in their handlers, where `ctx.userId` is available). Return `false` to refuse it: use it for rate limits and per-route scope checks. There is no built-in rate limiter, because an in-memory one is wrong on more than one server instance.
+- `limits` apply to every app; each one left out keeps its default. A body over a cap fails, and is never cut short. The SDK's HTTP transport rejects requests over 4 MiB itself, so raising `requestBytes` near that has no effect.
+- `timeoutMs` covers one whole bridged call: `getUserId`, `allow`, `forward` and reading the response. The call fails on time even if a hook ignores `ctx.signal`. **A write that timed out may still have reached your API**, so a retry can repeat it.
+
+### Errors
+
+An upstream 4xx or 5xx is an ordinary `Response`. When the bridge itself fails, the component gets `TypeError: Failed to fetch`, and the console and the tool result name one of these codes:
+
+| Code | The bridge refused or gave up because |
+|---|---|
+| `route_denied` | No route matches the method, path and query, a read-only route got a body, or a header value cannot be sent |
+| `not_allowed` | `allow` did not return `true`, or `getUserId` named no user |
+| `forward_failed` | `forward` threw or returned something other than a `Response`, or the response body could not be read |
+| `request_too_large` | The request body is over `limits.requestBytes` |
+| `response_too_large` | The upstream body is over `limits.responseBytes` |
+| `timeout` | The call took longer than `limits.timeoutMs` |
+
+### Logging
+
+`onLog` is called once for every bridged call, with these fields and no others:
+
+| Field | What it holds |
+|---|---|
+| `routeId` | The route as declared, like `GET /api/orders/:id`. Missing when no route matched |
+| `method` | The HTTP method. Missing when the View sent something else |
+| `status` | The upstream status as a number, or one of the error codes above |
+| `latencyMs` | How long the call took |
+| `userHash` | HMAC-SHA256 of the user id. Missing without `getUserId`, or when the call failed before the user was looked up (`route_denied`, `request_too_large`) |
+
+Paths, params, query values, headers, bodies and tokens are never logged. Set `logSecret` so one user hashes the same across restarts and server instances; without it each process uses its own random key. Whatever `onLog` throws is ignored, and the call does not wait for it. The open tool and actions are not logged.
 
 ## Direct fetch
 

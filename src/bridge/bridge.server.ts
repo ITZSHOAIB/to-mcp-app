@@ -2,7 +2,6 @@
 // Any MCP client can call it, so every call is untrusted input and the route table is what authorizes it.
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { AuthInfo, CallToolResult, McpServer } from "@modelcontextprotocol/server";
-import { compile } from "path-to-regexp";
 import { z } from "zod";
 import {
   type BridgeErrorCode,
@@ -12,7 +11,10 @@ import {
   REQUEST_HEADERS,
   RESPONSE_HEADERS,
 } from "./bridge.contract.js";
-import { compileRoutes, type MatchedRoute, matchRoute } from "./routes.server.js";
+import { discard, type Limits, readCapped, within } from "./limits.server.js";
+import type { FinishedCall } from "./log.server.js";
+import { compileRoutes, matchRoute } from "./routes.server.js";
+import { guardedFetch, upstream } from "./upstream.server.js";
 
 export type ForwardRequest = {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -24,17 +26,35 @@ export type ForwardRequest = {
   body: string | undefined;
 };
 
-export type ForwardContext = {
+/** What `allow` and `getUserId`-aware hooks know about the caller. */
+export type CallerContext = {
+  /** What `getUserId` returned for the call; `undefined` when the app has no `getUserId`. */
+  userId: string | undefined;
+  authInfo: AuthInfo | undefined;
+  /** Aborts when the MCP request is cancelled or the call runs out of time. */
+  signal: AbortSignal;
+};
+
+export type ForwardContext = CallerContext & {
   /**
    * Sends the request to `base` plus the route's own path, with its params encoded, its query, its method and
    * its body. `init` adds headers or overrides fields, but not the method or redirects: the route's method is
-   * sent and redirects are not followed.
+   * sent and redirects are not followed. It refuses to send the MCP access token as it is (in the URL, a header
+   * or a body it can read), not an encoded copy of it such as base64.
    */
   send(base: string, init?: RequestInit): Promise<Response>;
-  authInfo: AuthInfo | undefined;
-  /** Aborts when the MCP request is cancelled. */
-  signal: AbortSignal;
+  /**
+   * `fetch` for anything else, to a URL made by `upstream()`. It follows no redirects and refuses to send the
+   * MCP access token as it is (in the URL, a header or a body it can read), not an encoded copy of it such as base64.
+   */
+  fetch(url: URL, init?: RequestInit): Promise<Response>;
 };
+
+/** Refuses a request before `forward` runs: `false` (or an error) denies it. Use it for rate limits and scopes. */
+export type Allow = (req: ForwardRequest, ctx: CallerContext) => Promise<boolean> | boolean;
+
+/** Names the user a call is for. The token's `clientId` names the AI host, not the user. */
+export type GetUserId = (authInfo: AuthInfo | undefined) => Promise<string | undefined> | string | undefined;
 
 /** Makes the real API call for a request that passed the route checks. Its status reaches the component unchanged. */
 export type Forward = (req: ForwardRequest, ctx: ForwardContext) => Promise<Response> | Response;
@@ -45,7 +65,8 @@ const BridgeArgs = z
     path: z.string().max(2048),
     query: z.array(z.tuple([z.string().max(200), z.string().max(2048)])).max(100),
     headers: z.record(z.string().max(100), z.string().max(4096)),
-    body: z.string().max(1_000_000).optional(),
+    // Its size is checked against `limits.requestBytes` in bytes, which a schema cannot count.
+    body: z.string().optional(),
   })
   .strict();
 
@@ -56,9 +77,30 @@ const BridgeResult = z.object({
   body: z.object({ encoding: z.literal("utf8"), data: z.string() }),
 });
 
+type Seen = { routeId?: string; userId?: string };
+type Failure = { code: BridgeErrorCode; why: string };
+
 export function registerBridge(
   server: McpServer,
-  { app, routes, uri, forward }: { app: string; routes: BridgeRoute[]; uri: string; forward: Forward },
+  {
+    app,
+    routes,
+    uri,
+    forward,
+    getUserId,
+    allow,
+    limits,
+    log,
+  }: {
+    app: string;
+    routes: BridgeRoute[];
+    uri: string;
+    forward: Forward;
+    getUserId?: GetUserId;
+    allow?: Allow;
+    limits: Limits;
+    log: (call: FinishedCall) => void;
+  },
 ) {
   const compiled = compileRoutes(app, routes);
   const writes = compiled.filter((route) => route.write);
@@ -76,69 +118,126 @@ export function registerBridge(
       _meta: { ui: { resourceUri: uri, visibility: ["app"] } },
     },
     async (args: z.infer<typeof BridgeArgs>, ctx): Promise<CallToolResult> => {
-      const matched = matchRoute(compiled, args);
-      if (!matched || (args.body !== undefined && !matched.route.write)) {
-        return failure("route_denied", `${args.method} ${args.path} matches no route of ${app}`);
-      }
-      const headers = allowed(Object.entries(args.headers), REQUEST_HEADERS);
-      const signal = ctx.mcpReq.signal;
-      const authInfo = ctx.http?.authInfo;
-      const request: ForwardRequest = {
-        method: matched.route.method as ForwardRequest["method"],
-        route: { id: matched.route.id, params: matched.params },
-        query: matched.query,
-        headers: new Headers(headers),
-        body: args.body,
-      };
-
-      let response: BridgeResponse;
-      try {
-        const result = await forward(request, {
-          authInfo,
-          signal,
-          send: (base, init) => send(base, matched, args.body, headers, signal, init),
-        });
-        if (!(result instanceof Response)) throw new TypeError("forward must return a Response");
-        response = {
-          status: result.status,
-          statusText: result.statusText,
-          headers: allowed([...result.headers], RESPONSE_HEADERS),
-          body: { encoding: "utf8", data: await result.text() },
-        };
-      } catch {
-        // The error itself stays on the server: it may name upstream hosts or credentials.
-        return failure("forward_failed", `the forward hook of ${app} failed on ${matched.route.id}`);
-      }
+      const started = performance.now();
+      const seen: Seen = {};
+      const outcome = await carry(args, ctx.http?.authInfo, ctx.mcpReq.signal, seen);
+      log({
+        ...seen,
+        method: args.method,
+        status: "code" in outcome ? outcome.code : outcome.status,
+        latencyMs: Math.round(performance.now() - started),
+      });
+      if ("code" in outcome) return failure(outcome.code, outcome.why);
       return {
-        content: [{ type: "text", text: `HTTP ${response.status} ${matched.route.id}` }],
-        structuredContent: response,
+        content: [{ type: "text", text: `HTTP ${outcome.status} ${seen.routeId}` }],
+        structuredContent: outcome,
       };
     },
   );
+
+  /** One bridged call, from route check to response. `seen` collects what the log needs, however the call ends. */
+  async function carry(
+    args: z.infer<typeof BridgeArgs>,
+    authInfo: AuthInfo | undefined,
+    cancelled: AbortSignal,
+    seen: Seen,
+  ): Promise<BridgeResponse | Failure> {
+    const matched = matchRoute(compiled, args);
+    if (!matched || (args.body !== undefined && !matched.route.write)) {
+      return { code: "route_denied", why: `${args.method} ${args.path} matches no route of ${app}` };
+    }
+    seen.routeId = matched.route.id;
+    const call = `the call to ${matched.route.id} of ${app}`;
+    if (args.body !== undefined && Buffer.byteLength(args.body) > limits.requestBytes) {
+      return { code: "request_too_large", why: `${call} has a body over ${limits.requestBytes} bytes` };
+    }
+    const headers = allowed(Object.entries(args.headers), REQUEST_HEADERS);
+    let sendable: Headers;
+    try {
+      sendable = new Headers(headers); // throws on a value with a line break, say
+    } catch {
+      return { code: "route_denied", why: `${call} has a header value that cannot be sent` };
+    }
+    const request: ForwardRequest = {
+      method: matched.route.method as ForwardRequest["method"],
+      route: { id: matched.route.id, params: matched.params },
+      query: matched.query,
+      headers: sendable,
+      body: args.body,
+    };
+
+    const deadline = AbortSignal.timeout(limits.timeoutMs);
+    const signal = AbortSignal.any([cancelled, deadline]);
+    // The failure to report if the current step throws. None of them says why: the error stays on the server.
+    let failed: Failure = { code: "not_allowed", why: `${call} was not allowed` };
+    try {
+      return await within(signal, async () => {
+        // Who the call is for, and whether it may go on. Both fail closed.
+        const userId = await resolveUser(getUserId, authInfo);
+        seen.userId = userId;
+        signal.throwIfAborted(); // a hook that answers late must not start the next step
+        if (allow && (await allow(request, { userId, authInfo, signal })) !== true) throw new Error("not allowed");
+        signal.throwIfAborted();
+
+        failed = { code: "forward_failed", why: `the forward hook of ${app} failed on ${matched.route.id}` };
+        const fetchUpstream = guardedFetch(authInfo?.token, signal);
+        const result = await forward(request, {
+          userId,
+          authInfo,
+          signal,
+          fetch: fetchUpstream,
+          send: async (base, init) =>
+            fetchUpstream(upstream(base, matched.route.pattern, matched.params, matched.query), {
+              body: args.body,
+              ...init,
+              method: matched.route.method,
+              headers: mergeHeaders(headers, init?.headers),
+            }),
+        });
+        if (!(result instanceof Response)) throw new TypeError("forward must return a Response");
+        if (signal.aborted) {
+          discard(result);
+          signal.throwIfAborted();
+        }
+        const data = await readCapped(result, limits.responseBytes, signal);
+        if (data === undefined) {
+          return { code: "response_too_large", why: `${call} got a body over ${limits.responseBytes} bytes` };
+        }
+        return {
+          status: result.status,
+          statusText: result.statusText,
+          headers: allowed([...result.headers], RESPONSE_HEADERS),
+          body: { encoding: "utf8", data },
+        };
+      });
+    } catch {
+      return deadline.aborted ? { code: "timeout", why: `${call} took over ${limits.timeoutMs} ms` } : failed;
+    }
+  }
 }
 
-function send(
-  base: string,
-  matched: MatchedRoute,
-  body: string | undefined,
-  headers: [string, string][],
-  signal: AbortSignal,
-  init: RequestInit = {},
-) {
-  const root = new URL(base);
-  const prefix = root.pathname.replace(/\/$/, "");
-  // compile() encodes each param, so a param can never change the path's shape (ADR 0009).
-  const url = new URL(prefix + compile(matched.route.pattern)(matched.params), root.origin);
-  if (url.origin !== root.origin || !url.pathname.startsWith(`${prefix}/`)) {
-    throw new Error("to-mcp-app: the upstream URL escaped its base.");
+/** The user a call is for. With a `getUserId` hook, a call it gives no user for is refused, whatever the reason. */
+export async function resolveUser(getUserId: GetUserId | undefined, authInfo: AuthInfo | undefined) {
+  if (!getUserId) return undefined;
+  let userId: string | undefined;
+  try {
+    userId = await getUserId(authInfo);
+  } catch (error) {
+    // The hook's own message may name tokens or identity providers.
+    throw new Error("to-mcp-app: getUserId failed; refusing the call.", { cause: error });
   }
-  for (const [key, value] of matched.query) url.searchParams.append(key, value);
-  const merged = new Headers(headers);
-  new Headers(init.headers).forEach((value, key) => {
+  if (typeof userId !== "string" || !userId) {
+    throw new Error("to-mcp-app: getUserId returned no user id; refusing the call.");
+  }
+  return userId;
+}
+
+function mergeHeaders(base: [string, string][], extra: HeadersInit | undefined) {
+  const merged = new Headers(base);
+  new Headers(extra).forEach((value, key) => {
     merged.set(key, value);
   });
-  // Last, so `init` cannot change the route's method or turn redirects back on.
-  return fetch(url, { signal, body, ...init, method: matched.route.method, redirect: "manual", headers: merged });
+  return merged;
 }
 
 const allowed = (headers: [string, string][], names: ReadonlySet<string>): [string, string][] =>
