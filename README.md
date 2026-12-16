@@ -307,9 +307,9 @@ An upstream 4xx or 5xx is an ordinary `Response`. When the bridge itself fails, 
 
 | Code | The bridge refused or gave up because |
 |---|---|
-| `route_denied` | No route matches the method, path and query, a read-only route got a body, or a header value cannot be sent |
+| `route_denied` | No route matches the method, path and query, a read-only route got a body, a header value cannot be sent, or a binary body is not valid base64 |
 | `not_allowed` | `allow` did not return `true`, or `getUserId` named no user |
-| `forward_failed` | `forward` threw or returned something other than a `Response`, or the response body could not be read |
+| `forward_failed` | `forward` threw or returned something other than a `Response` with an HTTP status, or the response body could not be read |
 | `request_too_large` | The request body is over `limits.requestBytes` |
 | `cancelled` | The MCP request was cancelled, as when the component aborted its request |
 | `response_too_large` | The upstream body is over `limits.responseBytes` |
