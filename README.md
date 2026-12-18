@@ -205,7 +205,7 @@ Most components fetch their own data and don't need `tool` actions: give them [b
 
 ## Network bridge
 
-The bridge lets your component's own network calls work unchanged. It intercepts `fetch` and `XMLHttpRequest` (so axios, React Query, SWR and tRPC queries all work) and sends same-origin requests to an app-only tool, `<app>__fetch`. Your server checks each request against the app's routes and calls your `forward` hook, which makes the real API call.
+The bridge lets your component's own network calls work unchanged. It intercepts `fetch` and `XMLHttpRequest` (so axios, React Query, SWR and tRPC queries all work) and sends same-origin requests to an app-only tool, `<app>__fetch`. Your server checks each request against the app's routes and calls your `forward` hook, which makes the real API call. `data:` and `blob:` URLs are left to the browser, and any other origin fails. Aborting a request cancels its call. Binary bodies arrive byte for byte in both directions.
 
 ### Routes
 
@@ -220,7 +220,7 @@ network: {
 ```
 
 - **Deny by default.** A request that matches no route fails, the way a network error does (`TypeError: Failed to fetch`).
-- **Read-only by default.** `GET` and `HEAD` are allowed. Any other method needs `write: true` on its route, and a `POST`, `PUT`, `PATCH` or `DELETE` route without it fails at startup. The bridge tool's `readOnlyHint` and `destructiveHint` follow from the route table: read-only without write routes, destructive with a `PUT`, `PATCH` or `DELETE`.
+- **Read-only by default.** A `GET` route also carries `HEAD`; declare no route for it. Any other method needs `write: true` on its route, and a `POST`, `PUT`, `PATCH` or `DELETE` route without it fails at startup. The bridge tool's `readOnlyHint` and `destructiveHint` follow from the route table: read-only without write routes, destructive with a `PUT`, `PATCH` or `DELETE`.
 - **Query keys are allowlisted** per route. Unknown or repeated keys are refused.
 - **Params are strict:** letters, digits and `._~-`, up to 200 characters. Encoded slashes, `..`, `%25` and similar are refused before matching.
 - **Paths are case-sensitive** and have no implicit trailing slash.
@@ -234,7 +234,7 @@ forward: async (req, ctx) => {
 },
 ```
 
-`req` is the request after checks: `method`, `route` (`id` and `params`), `query`, `headers` (allowlisted) and `body`.
+`req` is the request after checks: `method`, `route` (`id` and `params`), `query`, `headers` (allowlisted) and `body`, which is a string when it is UTF-8 text and a `Uint8Array` otherwise.
 
 `ctx` gives you:
 
@@ -245,7 +245,7 @@ forward: async (req, ctx) => {
 | `upstream(base, pattern, params, query?)` | Builds an upstream URL from a different path pattern. Params are encoded, so they can't change the path's shape. Import it from `to-mcp-app/server` |
 | `ctx.userId` | From your `getUserId` hook |
 | `ctx.authInfo` | The MCP request's auth info |
-| `ctx.signal` | Aborts when the call runs out of time or the MCP request is cancelled |
+| `ctx.signal` | Aborts when the call runs out of time or the MCP request is cancelled, as when the component aborts. Whether a cancellation arrives depends on the host |
 
 `forward` returns a `Response`. Its status reaches the component unchanged: a 404 from your API is a `Response` with `ok === false`, not a network error.
 
@@ -266,6 +266,26 @@ The token guard on `ctx.send` and `ctx.fetch` looks for the token as it is sent 
 - **Streaming, SSE, WebSockets.** Use [direct fetch](#direct-fetch).
 - **Bodies over the [limits](#limits-and-hooks)** (default 1 MB request, 96 KB response). Raise them, or use direct fetch for files.
 - **Third-party URLs.** Absolute URLs outside your routes fail unless `network.direct` allows their domain.
+- **XHR `timeout` while a call is pending.** It starts counting only once the response arrives, so axios's `timeout` will not cut a slow call short. `limits.timeoutMs` still does.
+- **Synchronous XHR.** It is not intercepted.
+
+### GraphQL
+
+The bridge knows nothing about GraphQL: declare `{ route: "POST /graphql", write: true }`. That carries mutations too, and marks the bridge tool as not read-only. To allow queries only, parse the operation in `allow` (or better, give `forward` a read-only credential):
+
+```ts
+import { Kind, parse } from "graphql";
+
+allow: (req) => {
+  if (req.route.id !== "POST /graphql") return true;
+  // JSON only: an API that also reads form bodies could find another operation in the same text.
+  if (!/^application\/json(\s*;\s*charset=utf-8)?$/i.test(req.headers.get("content-type") ?? "")) return false;
+  const { query } = JSON.parse(String(req.body));
+  return parse(query).definitions.every(
+    (def) => def.kind !== Kind.OPERATION_DEFINITION || def.operation === "query",
+  );
+},
+```
 
 ### Limits and hooks
 
@@ -289,10 +309,11 @@ An upstream 4xx or 5xx is an ordinary `Response`. When the bridge itself fails, 
 
 | Code | The bridge refused or gave up because |
 |---|---|
-| `route_denied` | No route matches the method, path and query, a read-only route got a body, or a header value cannot be sent |
+| `route_denied` | No route matches the method, path and query, a read-only route got a body, a header value cannot be sent, or a binary body is not valid base64 |
 | `not_allowed` | `allow` did not return `true`, or `getUserId` named no user |
-| `forward_failed` | `forward` threw or returned something other than a `Response`, or the response body could not be read |
+| `forward_failed` | `forward` threw or returned something other than a `Response` with an HTTP status, or the response body could not be read |
 | `request_too_large` | The request body is over `limits.requestBytes` |
+| `cancelled` | The MCP request was cancelled, as when the component aborted its request |
 | `response_too_large` | The upstream body is over `limits.responseBytes` |
 | `timeout` | The call took longer than `limits.timeoutMs` |
 
@@ -337,7 +358,7 @@ Your component runs as an ordinary React app inside the host, so how complex it 
 | Your app's auth context ("current user") | Fill it in the wrapper from `data` or a bridged route |
 | `import.meta.env` / `process.env` | Supplied at build time: `import.meta.env` from your `.env` files, `process.env.X` through your Vite `define` |
 | Relative image and font URLs | Inlined by the build |
-| GraphQL (`POST /graphql`) | Not yet decided; see the open question in the PRD |
+| GraphQL (`POST /graphql`) | Works through the bridge as a write route; see [GraphQL](#graphql) |
 | WebSockets, SSE, subscriptions | Direct fetch only |
 | Next.js Server Components, server actions, `next/image`, `next/link` | Not supported; client components only |
 | `localStorage`, popups, `window.open` | Limited by the host's sandbox |

@@ -60,8 +60,10 @@ export function matchRoute(
   request: { method: string; path: string; query: [string, string][] },
 ): MatchedRoute | undefined {
   if (ambiguous(request.path)) return undefined;
+  // HEAD reads what GET reads, so a GET route carries it.
+  const method = request.method === "HEAD" ? "GET" : request.method;
   for (const route of routes) {
-    if (route.method !== request.method) continue; // case-sensitive: "post" is not "POST"
+    if (route.method !== method) continue; // case-sensitive: "post" is not "POST"
     let found: ReturnType<CompiledRoute["match"]>;
     try {
       found = route.match(request.path);

@@ -1,7 +1,7 @@
 // The bridge's caps and time budget. Over one is an explicit error, never a cut-off body.
 
 export type Limits = {
-  /** The largest request body, in UTF-8 bytes. */
+  /** The largest request body, in bytes: UTF-8 for text, the raw bytes for binary. */
   requestBytes: number;
   /** The largest upstream response body, in bytes. */
   responseBytes: number;
@@ -45,16 +45,15 @@ export function discard(response: Response) {
   response.body?.cancel().catch(() => {});
 }
 
-/** A response body as text, or `undefined` once it passes `maxBytes`: the rest is left unread. */
+/** A response body's bytes, or `undefined` once it passes `maxBytes`: the rest is left unread. */
 export async function readCapped(response: Response, maxBytes: number, signal: AbortSignal) {
-  if (!response.body) return "";
+  if (!response.body) return new Uint8Array();
   const reader = response.body.getReader();
   const cancel = () => {
     reader.cancel().catch(() => {});
   };
   signal.addEventListener("abort", cancel, { once: true });
-  const decoder = new TextDecoder();
-  let text = "";
+  const chunks: Uint8Array[] = [];
   let bytes = 0;
   try {
     for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
@@ -63,11 +62,11 @@ export async function readCapped(response: Response, maxBytes: number, signal: A
         cancel();
         return undefined;
       }
-      text += decoder.decode(chunk.value, { stream: true });
+      chunks.push(chunk.value);
     }
   } finally {
     signal.removeEventListener("abort", cancel);
   }
   signal.throwIfAborted(); // a cancelled read ends like a complete one
-  return text + decoder.decode();
+  return Buffer.concat(chunks);
 }

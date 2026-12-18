@@ -3,15 +3,14 @@
 import { useApp } from "@modelcontextprotocol/ext-apps/react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { type Bridge, installBridge } from "../bridge/bridge.client.js";
+import type { Bridge } from "../bridge/bridge.client.js";
 import { actionToolName } from "../manifest/manifest.contract.js";
 import { useHostTheme } from "../theme/theme.client.js";
 import { type AppDefinition, isToolAction } from "./app.contract.js";
 
-export function mountApp(app: AppDefinition) {
+/** `bridge` comes from the entry of an app with routes, installed there before the app's modules loaded. */
+export function mountApp(app: AppDefinition, bridge?: Bridge) {
   const root = document.getElementById("root") ?? document.body.appendChild(document.createElement("div"));
-  // Installed before the first render, so the component's first request is already bridged.
-  const bridge = app.config.network?.routes.length ? installBridge(app.config.name) : undefined;
   createRoot(root).render(<View app={app} bridge={bridge} />);
 }
 

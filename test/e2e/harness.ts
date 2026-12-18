@@ -44,7 +44,8 @@ export async function startHost(): Promise<Host> {
   return {
     async open() {
       const tab = await browser.newPage();
-      await tab.goto(url);
+      // Not at the root, as a chat page is not: a srcdoc View inherits this path as its base URL.
+      await tab.goto(`${url}chat/abc/`);
       return tab;
     },
     serve(view) {
@@ -60,7 +61,7 @@ export async function startHost(): Promise<Host> {
 
 /**
  * Builds a fixture, opens its app with the given data, action handlers and forward hook, and returns the
- * host page and the View's frame.
+ * host page and the View's frame. With `srcdoc` the View is an `about:srcdoc` document, as in some hosts.
  */
 export async function openApp(
   host: Host,
@@ -69,6 +70,7 @@ export async function openApp(
   data: Record<string, unknown>,
   actions: AppHandlers["actions"] = {},
   forward?: Forward,
+  { srcdoc = false }: { srcdoc?: boolean } = {},
 ): Promise<{ page: Page; view: FrameLocator }> {
   const dir = await buildFixture(fixture);
   const server = new McpServer({ name: "e2e", version: "0.0.0" });
@@ -83,9 +85,21 @@ export async function openApp(
   const html = (contents[0] as { text: string }).text;
 
   const page = await host.open();
-  await page.exposeFunction("hostCallTool", (params: { name: string; arguments?: Record<string, unknown> }) =>
-    client.callTool(params),
+  const calls = new Map<number, AbortController>();
+  await page.exposeFunction(
+    "hostCallTool",
+    (params: { name: string; arguments?: Record<string, unknown> }, id: number) => {
+      const cancel = new AbortController();
+      calls.set(id, cancel);
+      // A cancelled call gets no answer the View still listens for.
+      return client.callTool(params, { signal: cancel.signal }).catch((error: Error) => ({
+        isError: true,
+        content: [{ type: "text" as const, text: error.message }],
+      }));
+    },
   );
-  await page.evaluate(([src, toolResult]) => window.showApp(src, toolResult), [host.serve(html), result] as const);
+  await page.exposeFunction("hostCancelTool", (id: number) => calls.get(id)?.abort());
+  const source = srcdoc ? { srcdoc: html } : { src: host.serve(html) };
+  await page.evaluate(([view, toolResult]) => window.showApp(view, toolResult), [source, result] as const);
   return { page, view: page.frameLocator("iframe[title=View]") };
 }

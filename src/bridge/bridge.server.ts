@@ -8,8 +8,11 @@ import {
   type BridgeResponse,
   type BridgeRoute,
   bridgeToolName,
+  encodeBody,
+  fromBase64,
   REQUEST_HEADERS,
   RESPONSE_HEADERS,
+  utf8Text,
 } from "./bridge.contract.js";
 import { discard, type Limits, readCapped, within } from "./limits.server.js";
 import type { FinishedCall } from "./log.server.js";
@@ -17,13 +20,13 @@ import { compileRoutes, matchRoute } from "./routes.server.js";
 import { guardedFetch, upstream } from "./upstream.server.js";
 
 export type ForwardRequest = {
-  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
   route: { id: string; params: Record<string, string> };
   query: [string, string][];
   /** The View's request headers that passed the allowlist. */
   headers: Headers;
-  /** The request body as UTF-8 text. Only write routes have one. */
-  body: string | undefined;
+  /** The request body: a string when it is UTF-8 text, bytes otherwise. Only write routes have one. */
+  body: string | Uint8Array<ArrayBuffer> | undefined;
 };
 
 /** What `allow` and `getUserId`-aware hooks know about the caller. */
@@ -38,8 +41,8 @@ export type CallerContext = {
 export type ForwardContext = CallerContext & {
   /**
    * Sends the request to `base` plus the route's own path, with its params encoded, its query, its method and
-   * its body. `init` adds headers or overrides fields, but not the method or redirects: the route's method is
-   * sent and redirects are not followed. It refuses to send the MCP access token as it is (in the URL, a header
+   * its body. `init` adds headers or overrides fields, but not the method or redirects: the request's method
+   * (the route's, or HEAD on a GET route) is sent and redirects are not followed. It refuses to send the MCP access token as it is (in the URL, a header
    * or a body it can read), not an encoded copy of it such as base64.
    */
   send(base: string, init?: RequestInit): Promise<Response>;
@@ -67,6 +70,7 @@ const BridgeArgs = z
     headers: z.record(z.string().max(100), z.string().max(4096)),
     // Its size is checked against `limits.requestBytes` in bytes, which a schema cannot count.
     body: z.string().optional(),
+    bodyEncoding: z.literal("base64").optional(),
   })
   .strict();
 
@@ -74,7 +78,7 @@ const BridgeResult = z.object({
   status: z.number().int(),
   statusText: z.string(),
   headers: z.array(z.tuple([z.string(), z.string()])),
-  body: z.object({ encoding: z.literal("utf8"), data: z.string() }),
+  body: z.object({ encoding: z.enum(["utf8", "base64"]), data: z.string() }),
 });
 
 type Seen = { routeId?: string; userId?: string };
@@ -148,8 +152,20 @@ export function registerBridge(
     }
     seen.routeId = matched.route.id;
     const call = `the call to ${matched.route.id} of ${app}`;
-    if (args.body !== undefined && Buffer.byteLength(args.body) > limits.requestBytes) {
-      return { code: "request_too_large", why: `${call} has a body over ${limits.requestBytes} bytes` };
+    const tooLarge: Failure = {
+      code: "request_too_large",
+      why: `${call} has a body over ${limits.requestBytes} bytes`,
+    };
+    let body: ForwardRequest["body"] = args.body;
+    if (args.body !== undefined && args.bodyEncoding === "base64") {
+      // Checked by length first, so an oversized body is never decoded.
+      if (args.body.length > Math.ceil(limits.requestBytes / 3) * 4) return tooLarge;
+      const bytes = fromBase64(args.body);
+      if (!bytes) return { code: "route_denied", why: `${call} has a body that is not base64` };
+      if (bytes.length > limits.requestBytes) return tooLarge;
+      body = utf8Text(bytes) ?? bytes;
+    } else if (args.body !== undefined && Buffer.byteLength(args.body) > limits.requestBytes) {
+      return tooLarge;
     }
     const headers = allowed(Object.entries(args.headers), REQUEST_HEADERS);
     let sendable: Headers;
@@ -159,11 +175,11 @@ export function registerBridge(
       return { code: "route_denied", why: `${call} has a header value that cannot be sent` };
     }
     const request: ForwardRequest = {
-      method: matched.route.method as ForwardRequest["method"],
+      method: (args.method === "HEAD" ? "HEAD" : matched.route.method) as ForwardRequest["method"],
       route: { id: matched.route.id, params: matched.params },
       query: matched.query,
       headers: sendable,
-      body: args.body,
+      body,
     };
 
     const deadline = AbortSignal.timeout(limits.timeoutMs);
@@ -188,9 +204,9 @@ export function registerBridge(
           fetch: fetchUpstream,
           send: async (base, init) =>
             fetchUpstream(upstream(base, matched.route.pattern, matched.params, matched.query), {
-              body: args.body,
+              body,
               ...init,
-              method: matched.route.method,
+              method: request.method,
               headers: mergeHeaders(headers, init?.headers),
             }),
         });
@@ -199,7 +215,12 @@ export function registerBridge(
           discard(result);
           signal.throwIfAborted();
         }
-        const data = await readCapped(result, limits.responseBytes, signal);
+        // A status outside this range, like that of Response.error(), is not one the View can rebuild.
+        if (result.status < 200 || result.status > 599) throw new TypeError("forward returned no HTTP status");
+        // HEAD gets headers only, whatever forward answered with.
+        if (request.method === "HEAD") discard(result);
+        const data =
+          request.method === "HEAD" ? new Uint8Array() : await readCapped(result, limits.responseBytes, signal);
         if (data === undefined) {
           return { code: "response_too_large", why: `${call} got a body over ${limits.responseBytes} bytes` };
         }
@@ -207,11 +228,15 @@ export function registerBridge(
           status: result.status,
           statusText: result.statusText,
           headers: allowed([...result.headers], RESPONSE_HEADERS),
-          body: { encoding: "utf8", data },
+          body: encodeBody(data),
         };
       });
     } catch {
-      return deadline.aborted ? { code: "timeout", why: `${call} took over ${limits.timeoutMs} ms` } : failed;
+      // Whichever came first: the time limit, or the caller giving up.
+      if (deadline.aborted && signal.reason === deadline.reason) {
+        return { code: "timeout", why: `${call} took over ${limits.timeoutMs} ms` };
+      }
+      return cancelled.aborted ? { code: "cancelled", why: `${call} was cancelled` } : failed;
     }
   }
 }
