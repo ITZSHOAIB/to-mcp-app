@@ -245,6 +245,35 @@ describe("other origins", () => {
   });
 });
 
+describe("direct fetch", () => {
+  it("lets fetch and XHR reach a network.direct origin, in an app that also has bridge routes", async () => {
+    const { page, view } = await openFiles();
+    const direct: string[] = [];
+    // Stands in for the CDN; the View must reach it over the network, not through the bridge tool.
+    await page.route("https://*.test/**", (route) => {
+      direct.push(route.request().url());
+      return route.fulfill({ body: "from the cdn", headers: { "access-control-allow-origin": "*" } });
+    });
+    const outcome = await inView(view, async () => {
+      const xhr = await new Promise<string>((resolve) => {
+        const request = new XMLHttpRequest();
+        request.open("GET", "https://cdn.test/logo.txt");
+        request.onload = () => resolve(request.responseText);
+        request.onerror = () => resolve("error");
+        request.send();
+      });
+      return {
+        fetched: await (await fetch("https://cdn.test/data.txt")).text(),
+        xhr,
+        unlisted: await fetch("https://other.test/data.txt").then(() => "answered", String),
+      };
+    });
+    expect(outcome).toEqual({ fetched: "from the cdn", xhr: "from the cdn", unlisted: "TypeError: Failed to fetch" });
+    expect(direct.sort()).toEqual(["https://cdn.test/data.txt", "https://cdn.test/logo.txt"]);
+    expect(seen).toEqual([]);
+  });
+});
+
 describe("a View loaded as srcdoc", () => {
   it("bridges relative URLs from fetch, XHR and Request", async () => {
     const { view } = await openFiles(true);

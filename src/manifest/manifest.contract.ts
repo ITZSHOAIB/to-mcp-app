@@ -1,7 +1,8 @@
 // The manifest the build writes and the server reads, so the server never imports an app (ADR 0004).
 import { type BridgeRoute, bridgeToolName } from "../bridge/bridge.contract.js";
+import { isDirectOrigin } from "../direct/direct.contract.js";
 
-export const MANIFEST_VERSION = 3;
+export const MANIFEST_VERSION = 4;
 export const MANIFEST_FILE = "manifest.json";
 
 export type ManifestApp = {
@@ -15,6 +16,8 @@ export type ManifestApp = {
   actions: ManifestAction[];
   /** The bridge routes; with any, the app has the app-only tool `<app>__fetch`. */
   routes: BridgeRoute[];
+  /** The origins the View may fetch itself (direct fetch). Left out when there are none. */
+  direct?: string[];
 };
 
 /** The app-only tool of a tool action. */
@@ -68,6 +71,9 @@ export function parseManifest(value: unknown): Manifest {
       ) {
         return fail(`app "${app.name}" has a route that is not { route, query?, write? }`);
       }
+    }
+    if (app.direct !== undefined && !(Array.isArray(app.direct) && app.direct.every(isDirectOrigin))) {
+      return fail(`app "${app.name}" has direct origins that are not a list of https origins`);
     }
     const bridge = app.routes.length ? [bridgeToolName(app.name)] : [];
     for (const tool of [app.name, ...app.actions.map((action) => action.tool), ...bridge]) {

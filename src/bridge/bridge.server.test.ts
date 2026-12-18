@@ -32,7 +32,7 @@ const writeApp = async (routes: BridgeRoute[]) => {
   await writeFile(
     join(out, "manifest.json"),
     JSON.stringify({
-      version: 3,
+      version: 4,
       apps: [
         {
           name: "orders",
@@ -235,7 +235,7 @@ describe("registerApps without routes", () => {
     await writeFile(
       join(plain, "manifest.json"),
       JSON.stringify({
-        version: 3,
+        version: 4,
         apps: [{ name: "greeting", description: "x", html: "greeting.html", inputSchema: {}, actions: [], routes: [] }],
       }),
     );

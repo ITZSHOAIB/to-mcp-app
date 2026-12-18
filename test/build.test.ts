@@ -17,7 +17,7 @@ describe("mcpApps build", () => {
 
     const manifest = JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8"));
     expect(manifest).toEqual({
-      version: 3,
+      version: 4,
       apps: [
         {
           name: "greeting",
@@ -51,6 +51,14 @@ describe("mcpApps build", () => {
       { route: "GET /api/orders/:id" },
       { route: "POST /api/orders/:id/refund", write: true },
     ]);
+  });
+
+  it("lists an app's direct origins in the manifest, and leaves the field out without any", async () => {
+    const outDir = await buildFixture("edges");
+    const manifest = JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8"));
+    expect(manifest.apps[0].direct).toEqual(["https://cdn.test"]);
+    const plain = JSON.parse(await readFile(join(await buildFixture("bridge"), "manifest.json"), "utf8"));
+    expect(plain.apps[0]).not.toHaveProperty("direct");
   });
 
   it("leaves message and context actions out of the manifest: the host runs them, not the server", async () => {

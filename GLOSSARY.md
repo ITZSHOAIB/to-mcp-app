@@ -70,3 +70,7 @@ _Avoid_: alt text, summary
 **Direct fetch**:
 The opt-in escape hatch in which the View calls an upstream itself, without the bridge.
 _Avoid_: passthrough
+
+**Sandbox origin**:
+The origin a host gives a View. Claude and ChatGPT derive it from the server's exact URL, so an upstream reached by direct fetch can allow exactly that origin.
+_Avoid_: widget origin, iframe origin, View domain

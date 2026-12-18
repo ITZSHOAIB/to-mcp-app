@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { sandboxOrigins } from "../direct/direct.server.js";
 import { type AppHandlers, type RegisterAppsOptions, registerApps } from "./app.server.js";
 
 let dir: string;
@@ -15,7 +16,7 @@ beforeAll(async () => {
   await writeFile(
     join(dir, "manifest.json"),
     JSON.stringify({
-      version: 3,
+      version: 4,
       apps: [
         {
           name: "greeting",
@@ -80,7 +81,7 @@ describe("registerApps", () => {
       await writeFile(
         join(rebuilt, "manifest.json"),
         JSON.stringify({
-          version: 3,
+          version: 4,
           apps: [{ name: "greeting", description, html: "greeting.html", inputSchema: {}, actions: [], routes: [] }],
         }),
       );
@@ -179,7 +180,7 @@ describe("registerApps", () => {
     await writeFile(
       join(proto, "manifest.json"),
       JSON.stringify({
-        version: 3,
+        version: 4,
         apps: [
           {
             name: "greeting",
@@ -297,5 +298,86 @@ describe("getUserId", () => {
     });
     await client.callTool({ name: "greeting", arguments: {} });
     expect(user).toBeUndefined();
+  });
+});
+
+describe("direct fetch", () => {
+  const serverUrl = "https://example.com/mcp";
+  const build = async (direct?: string[]) => {
+    const out = await mkdtemp(join(tmpdir(), "to-mcp-app-direct-"));
+    await writeFile(join(out, "greeting.html"), html);
+    const app = { name: "greeting", description: "Greet.", html: "greeting.html", inputSchema: {}, actions: [] };
+    await writeFile(
+      join(out, "manifest.json"),
+      JSON.stringify({ version: 4, apps: [{ ...app, routes: [], ...(direct ? { direct } : {}) }] }),
+    );
+    return out;
+  };
+  const read = async (options: Omit<RegisterAppsOptions, "apps">) => {
+    const server = new McpServer({ name: "test", version: "0.0.0" });
+    registerApps(server, { apps: { greeting: noActions }, ...options });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    const client = new Client({ name: "test-client", version: "0.0.0" });
+    await client.connect(clientTransport);
+    const { contents } = await client.readResource({ uri: "ui://greeting/view.html" });
+    return contents[0]?._meta;
+  };
+
+  it("adds the app's direct origins to the View's CSP and sets Claude's stable domain", async () => {
+    const meta = await read({ dir: await build(["https://cdn.example.com"]), serverUrl });
+    expect(meta).toEqual({
+      ui: {
+        csp: { connectDomains: ["https://cdn.example.com"] },
+        domain: "c3d80a4ed901ee05b21755a88273b4a4.claudemcpcontent.com",
+      },
+    });
+  });
+
+  it("is off by default: no connectDomains and no domain, with or without a serverUrl", async () => {
+    expect(await read({ dir: await build() })).toEqual({ ui: { csp: {} } });
+    expect(await read({ dir: await build(), serverUrl })).toEqual({ ui: { csp: {} } });
+  });
+
+  it("needs the server's URL to compute the sandbox origins", async () => {
+    const dir = await build(["https://cdn.example.com"]);
+    const server = new McpServer({ name: "test", version: "0.0.0" });
+    expect(() => registerApps(server, { dir, apps: { greeting: noActions } })).toThrow(/"greeting".*serverUrl/);
+  });
+
+  it.each([
+    "example.com/mcp",
+    "ftp://example.com/mcp",
+    "https://user:pw@example.com/mcp",
+    "https://example.com/mcp\n",
+    " https://example.com/mcp",
+  ])("refuses the serverUrl %j", async (bad) => {
+    const dir = await build(["https://cdn.example.com"]);
+    const server = new McpServer({ name: "test", version: "0.0.0" });
+    expect(() => registerApps(server, { dir, apps: { greeting: noActions }, serverUrl: bad })).toThrow(/serverUrl/);
+  });
+
+  it("prints both hosts' exact origins once per process, to stderr", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const dir = await build(["https://cdn.example.com"]);
+    const url = "https://printed.example.com/mcp?key=s3cret";
+    await read({ dir, serverUrl: url });
+    await read({ dir, serverUrl: url });
+    const printed = warn.mock.calls.map((args) => args.join(" ")).filter((line) => line.includes("printed"));
+    warn.mockRestore();
+    const { claude, chatgpt } = sandboxOrigins(url);
+    expect(printed).toHaveLength(1);
+    expect(printed[0]).toContain(claude);
+    expect(printed[0]).toContain(chatgpt);
+    expect(printed[0]).toContain("https://cdn.example.com");
+    expect(printed[0]).not.toContain("s3cret"); // a query can hold a key
+  });
+
+  it("prints the URL as given, without adding the slash URL parsing would", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await read({ dir: await build(["https://cdn.example.com"]), serverUrl: "https://bare.example.com" });
+    const printed = warn.mock.calls.map((args) => args.join(" "));
+    warn.mockRestore();
+    expect(printed.join("\n")).toContain("Views of https://bare.example.com fetch");
   });
 });

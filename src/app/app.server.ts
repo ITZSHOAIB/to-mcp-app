@@ -9,6 +9,7 @@ import { type AuthInfo, type CallToolResult, fromJsonSchema, type McpServer } fr
 import { type Allow, type Forward, type GetUserId, registerBridge, resolveUser } from "../bridge/bridge.server.js";
 import { type Limits, resolveLimits } from "../bridge/limits.server.js";
 import { bridgeLog, type OnLog } from "../bridge/log.server.js";
+import { checkServerUrl, printOrigins, sandboxOrigins } from "../direct/direct.server.js";
 import { MANIFEST_FILE, type Manifest, parseManifest } from "../manifest/manifest.contract.js";
 
 export type OpenContext = {
@@ -55,6 +56,11 @@ export type RegisterAppsOptions = {
   onLog?: OnLog;
   /** Keys the user id hash, so it matches across restarts and instances. Without it each process has its own key. */
   logSecret?: string;
+  /**
+   * The URL hosts connect to, exactly as you give it to them: each host's sandbox origin is a hash of it. Needed when
+   * an app uses `network.direct`.
+   */
+  serverUrl?: string;
 };
 
 // Nothing is cached: the manifest is read on each registerApps call and a View on each
@@ -104,14 +110,23 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
     }
   }
 
+  const direct = Object.fromEntries(manifest.apps.flatMap((app) => (app.direct ? [[app.name, app.direct]] : [])));
+  const serverUrl = Object.keys(direct).length ? checkServerUrl(options.serverUrl, Object.keys(direct)) : undefined;
+  if (serverUrl) printOrigins(serverUrl, direct);
+
   for (const app of manifest.apps) {
     const handlers = options.apps[app.name] as AppHandlers;
     const actionHandlers = handlers.actions ?? {};
     const uri = `ui://${app.name}/view.html`;
     const file = join(dir, app.html);
 
+    // Direct fetch adds its origins to the CSP, and fixes Claude's sandbox origin so a CORS rule can name it.
+    const ui =
+      app.direct && serverUrl
+        ? { csp: { connectDomains: app.direct }, domain: sandboxOrigins(serverUrl).claudeDomain }
+        : { csp: {} };
     registerAppResource(server, app.name, uri, { mimeType: RESOURCE_MIME_TYPE }, async () => ({
-      contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: await readFile(file, "utf8"), _meta: { ui: { csp: {} } } }],
+      contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: await readFile(file, "utf8"), _meta: { ui } }],
     }));
 
     registerAppTool(

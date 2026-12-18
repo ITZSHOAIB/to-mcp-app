@@ -11,5 +11,6 @@ export default toMcpApp(Files, {
       { route: "POST /api/files", write: true },
       { route: "DELETE /api/files/:id", write: true },
     ],
+    direct: ["https://cdn.test"],
   },
 });

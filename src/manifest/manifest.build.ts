@@ -161,6 +161,7 @@ function manifestEntry(app: AppDefinition): ManifestApp {
       ...(query ? { query } : {}),
       ...(write ? { write } : {}),
     })),
+    ...(app.config.network?.direct?.length ? { direct: app.config.network.direct } : {}),
   };
 }
 
@@ -218,7 +219,7 @@ async function buildView(file: string, app: ManifestApp, root: string, base: Inl
     await writeFile(
       join(work, "bridge.ts"),
       `import { installBridge } from ${JSON.stringify(normalizePath(BRIDGE))};\n` +
-        `export const bridge = installBridge(${JSON.stringify(name)});\n`,
+        `export const bridge = installBridge(${JSON.stringify(name)}, ${JSON.stringify(app.direct ?? [])});\n`,
     );
   }
   await writeFile(

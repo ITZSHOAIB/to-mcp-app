@@ -28,6 +28,34 @@ describe("toMcpApp", () => {
     );
   });
 
+  it.each([
+    "http://cdn.example.com",
+    "https://*.example.com",
+    "https://cdn.example.com/",
+    "https://cdn.example.com/files",
+    "https://user@cdn.example.com",
+    "cdn.example.com",
+  ])("rejects the direct origin %j: direct fetch takes exact https origins", (origin) => {
+    expect(() =>
+      toMcpApp(Greeting, {
+        name: "greeting",
+        description: "Greet the user.",
+        props: () => ({ name: "" }),
+        network: { direct: [origin] },
+      }),
+    ).toThrow(/https origin/);
+  });
+
+  it("accepts direct origins without routes", () => {
+    const app = toMcpApp(Greeting, {
+      name: "greeting",
+      description: "Greet the user.",
+      props: () => ({ name: "" }),
+      network: { direct: ["https://cdn.example.com", "https://cdn.example.com:8443"] },
+    });
+    expect(app.config.network?.direct).toHaveLength(2);
+  });
+
   it("does not mistake other values for an app definition", () => {
     expect(isAppDefinition({ component: Greeting, config: {} })).toBe(false);
     expect(isAppDefinition(undefined)).toBe(false);

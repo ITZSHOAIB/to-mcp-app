@@ -18,6 +18,11 @@ describe("parseManifest", () => {
     });
   });
 
+  it("accepts an app's direct origins", () => {
+    const direct = { ...app, direct: ["https://cdn.example.com"] };
+    expect(parseManifest({ version: MANIFEST_VERSION, apps: [direct] }).apps[0]).toEqual(direct);
+  });
+
   it("rejects a manifest from an incompatible build", () => {
     expect(() => parseManifest({ version: 1, apps: [app] })).toThrow(/version 1.*rebuild/);
   });
@@ -50,6 +55,11 @@ describe("parseManifest", () => {
       },
     ],
     ["duplicate app names", { version: MANIFEST_VERSION, apps: [app, app] }],
+    ["direct origins that are not a list", { version: MANIFEST_VERSION, apps: [{ ...app, direct: "https://a.com" }] }],
+    [
+      "a direct value that is not an https origin",
+      { version: MANIFEST_VERSION, apps: [{ ...app, direct: ["http://a.com"] }] },
+    ],
     ["an app without a routes list", { version: MANIFEST_VERSION, apps: [{ ...app, routes: undefined }] }],
     ["a route that is not a string", { version: MANIFEST_VERSION, apps: [{ ...app, routes: [{ route: 1 }] }] }],
     [
