@@ -15,11 +15,13 @@ const listen = (server: Server, port: number) =>
     server.listen(port, "127.0.0.1", () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)),
   );
 
-export async function startApi(port = 0) {
-  const orders: Order[] = [
-    { id: "A-100", item: "Keyboard", total: 42, status: "paid" },
-    { id: "B-200", item: "Monitor", total: 180, status: "paid" },
-  ];
+const SEED: Order[] = [
+  { id: "A-100", item: "Keyboard", total: 42, status: "paid" },
+  { id: "B-200", item: "Monitor", total: 180, status: "paid" },
+];
+
+export async function startApi(port = 0, seed = SEED) {
+  const orders = seed.map((order) => ({ ...order }));
   const server = createHttpServer((req, res) => {
     const reply = (status: number, body: unknown) =>
       res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));

@@ -40,7 +40,7 @@ async function openOrders() {
 afterAll(() => api?.close());
 
 /** Opens the app with a stand-in between the server and the API that can be told to fail requests. */
-async function openThroughFaults(fails: (method: string, posts: string[]) => boolean) {
+async function openThroughFaults(fails: (method: string, posts: string[]) => boolean, { applied = false } = {}) {
   await api?.close();
   api = await example.startApi();
   const posts: string[] = [];
@@ -48,8 +48,9 @@ async function openThroughFaults(fails: (method: string, posts: string[]) => boo
     const method = req.method ?? "GET";
     const failing = fails(method, posts);
     if (method === "POST") posts.push(req.url ?? "");
-    if (failing) return res.writeHead(503).end();
+    if (failing && !applied) return res.writeHead(503).end();
     const answer = await fetch(api.url + req.url, { method });
+    if (failing) return res.writeHead(503).end();
     res.writeHead(answer.status, { "content-type": "application/json" }).end(await answer.text());
   });
   await new Promise<void>((resolve) => faults.listen(0, "127.0.0.1", resolve));
@@ -117,6 +118,44 @@ it("shows a refund that went through even when the order cannot be read back", a
   expect(posts).toHaveLength(1);
 });
 
+it("tells the model an order is refunded once it is", async () => {
+  const { page, view } = await openOrders();
+  await view.getByRole("link", { name: /A-100/ }).click();
+  await view.getByRole("button", { name: "Refund order" }).click();
+  await view.getByRole("button", { name: "Confirm refund" }).click();
+  await view.getByText("was refunded").waitFor({ timeout: 10_000 });
+  await view.getByRole("button", { name: "Ask about this order" }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.conversation[0]?.text), { timeout: 10_000 })
+    .toMatch(/A-100.*refunded/);
+});
+
+it("reads the order again when a refund's answer is lost, and shows what happened", async () => {
+  const { view } = await openThroughFaults((method) => method === "POST", { applied: true });
+  await view.getByRole("button", { name: "Refund order" }).click();
+  await view.getByRole("button", { name: "Confirm refund" }).click();
+  await view.getByText("Refunded", { exact: true }).waitFor({ timeout: 10_000 });
+  expect(await view.getByRole("button", { name: "Confirm refund" }).count()).toBe(0);
+  expect(await view.getByRole("alert").count()).toBe(0);
+});
+
+it("says the list may be out of date when it cannot be reloaded, still showing the refund", async () => {
+  const { view } = await openThroughFaults((method, sent) => method === "GET" && sent.length > 0);
+  await view.getByRole("button", { name: "Refund order" }).click();
+  await view.getByRole("button", { name: "Confirm refund" }).click();
+  await view.getByText("was refunded").waitFor({ timeout: 10_000 });
+  await view.getByRole("link", { name: "All orders" }).click();
+  await view.getByRole("alert").getByText("may be out of date").waitFor({ timeout: 20_000 });
+  expect(await rows(view)).toEqual([expect.stringMatching(/A-100.*Refunded/), expect.stringMatching(/B-200.*Paid/)]);
+});
+
+it("says so when there are no orders", async () => {
+  await api?.close();
+  api = await example.startApi(0, []);
+  const { view } = await openServer(host, example.createServer(api.url), "orders");
+  await view.getByText("No orders yet.").waitFor({ timeout: 10_000 });
+});
+
 it("keeps keyboard focus on what the user just opened or did", async () => {
   const { view } = await openOrders();
   await view.getByRole("link", { name: /A-100/ }).press("Enter");
@@ -124,6 +163,8 @@ it("keeps keyboard focus on what the user just opened or did", async () => {
   await view.getByRole("button", { name: "Refund order" }).press("Enter");
   await view.getByRole("button", { name: "Confirm refund" }).press("Enter");
   await expect.poll(() => focused(view), { timeout: 10_000 }).toBe("€42.00 was refunded to the customer.");
+  await view.getByRole("link", { name: "All orders" }).press("Enter");
+  await expect.poll(() => focused(view), { timeout: 10_000 }).toContain("A-100");
 });
 
 it("says so when an order cannot be loaded, and loads it on a second try", async () => {
@@ -144,7 +185,7 @@ it("asks the model about an order, telling it what the View shows first", async 
   await expect
     .poll(() => page.evaluate(() => window.conversation), { timeout: 10_000 })
     .toEqual([
-      { kind: "context", text: expect.stringContaining("B-200") },
+      { kind: "context", text: expect.stringMatching(/B-200.*Monitor.*180.*paid/) },
       { kind: "message", text: expect.stringContaining("B-200") },
     ]);
 });

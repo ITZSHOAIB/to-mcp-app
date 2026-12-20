@@ -2,15 +2,17 @@
 // app's context, and takes a callback prop. It knows nothing about MCP.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, Route, Routes, useParams } from "react-router";
+import { Link, Route, Routes, useLocation, useParams } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMoney } from "@/lib/currency";
 
-type Order = { id: string; item: string; total: number; status: "paid" | "refunded" };
-type Props = { title: string; onAsk: (orderId: string) => void };
+export type Order = { id: string; item: string; total: number; status: "paid" | "refunded" };
+type Props = { title: string; onAsk: (order: Order) => void };
+
+const focus = (element: HTMLElement | null) => element?.focus();
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
@@ -57,6 +59,7 @@ function OrderList({ title }: { title: string }) {
   const money = useMoney();
   const orders = useQuery({ queryKey: ["orders"], queryFn: () => api<Order[]>("/api/orders") });
   const count = orders.data?.length;
+  const from: string | undefined = useLocation().state?.from;
 
   return (
     <Card className="gap-2 pb-2">
@@ -70,8 +73,11 @@ function OrderList({ title }: { title: string }) {
       </CardHeader>
       <CardContent className="px-2">
         {orders.isPending && <Loading label="Loading orders" />}
-        {orders.isError && !orders.data && (
-          <LoadError message="Could not load your orders." onRetry={() => orders.refetch()} />
+        {orders.isError && (
+          <LoadError
+            message={orders.data ? "Could not refresh. This list may be out of date." : "Could not load your orders."}
+            onRetry={() => orders.refetch()}
+          />
         )}
         {count === 0 && <p className="px-2 py-6 text-center text-sm text-muted-foreground">No orders yet.</p>}
         <ul>
@@ -79,6 +85,7 @@ function OrderList({ title }: { title: string }) {
             <li key={order.id} className="border-t first:border-t-0">
               <Link
                 to={`/orders/${order.id}`}
+                ref={order.id === from ? focus : undefined}
                 className="flex min-h-14 items-center gap-3 rounded-md px-2 py-2 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 <span className="min-w-0 flex-1">
@@ -109,7 +116,7 @@ function OrderDetail({ onAsk }: Pick<Props, "onAsk">) {
     <Card>
       <CardHeader>
         <Button asChild variant="link" size="sm" className="-ml-1 h-8 px-1 text-muted-foreground">
-          <Link to="/">
+          <Link to="/" state={{ from: id }}>
             <span aria-hidden="true">‹</span> All orders
           </Link>
         </Button>
@@ -125,8 +132,6 @@ function OrderDetail({ onAsk }: Pick<Props, "onAsk">) {
   );
 }
 
-const focus = (element: HTMLElement | null) => element?.focus();
-
 function Summary({ order, onAsk }: { order: Order } & Pick<Props, "onAsk">) {
   const money = useMoney();
   const queries = useQueryClient();
@@ -137,11 +142,14 @@ function Summary({ order, onAsk }: { order: Order } & Pick<Props, "onAsk">) {
     // The answer is the refunded order: show it now, so a failed reload never offers the refund again.
     onSuccess: (refunded) => {
       queries.setQueryData(["orders", order.id], refunded);
+      queries.setQueryData<Order[]>(["orders"], (list) => list?.map((o) => (o.id === refunded.id ? refunded : o)));
       void queries.invalidateQueries({ queryKey: ["orders"] });
     },
+    // The refund may have gone through with only its answer lost: read the order again.
+    onError: () => void queries.invalidateQueries({ queryKey: ["orders"] }),
   });
   const ask = (
-    <Button onClick={() => onAsk(order.id)} className="flex-1">
+    <Button onClick={() => onAsk(order)} className="flex-1">
       Ask about this order
     </Button>
   );
@@ -158,9 +166,9 @@ function Summary({ order, onAsk }: { order: Order } & Pick<Props, "onAsk">) {
         <Status status={order.status} />
       </div>
       <p className="text-3xl font-semibold tabular-nums">{money(order.total)}</p>
-      {refund.isError && (
+      {refund.isError && order.status !== "refunded" && (
         <p role="alert" className="text-sm text-destructive">
-          The refund did not go through. Nothing was changed on this screen; try again.
+          Could not confirm the refund. Check the order's status before trying again.
         </p>
       )}
       {order.status === "refunded" ? (

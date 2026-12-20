@@ -1,5 +1,5 @@
 import { toMcpApp } from "to-mcp-app";
-import { OrdersPage } from "@/pages/OrdersPage";
+import { type Order, OrdersPage } from "@/pages/OrdersPage";
 import { Providers } from "./providers";
 
 export default toMcpApp(OrdersPage, {
@@ -8,9 +8,10 @@ export default toMcpApp(OrdersPage, {
   props: (data: { title: string }) => ({ title: data.title }),
   wrapper: Providers,
   actions: {
-    onAsk: (orderId: string) => ({
-      context: `The user is looking at order ${orderId} in the orders view.`,
-      message: `Tell me about order ${orderId}.`,
+    // The context says what the View shows now: the model last heard from the open tool.
+    onAsk: ({ id, item, total, status }: Order) => ({
+      context: `The orders view shows order ${id}: ${item}, ${total} EUR, ${status}.`,
+      message: `Tell me about order ${id}.`,
     }),
   },
   network: {
