@@ -110,6 +110,19 @@ Connect `createServer()` to your HTTP transport as usual. The server never impor
 
 Add your server as a custom connector in Claude, or as a custom MCP server in ChatGPT, and ask for your orders.
 
+## Example
+
+[`examples/shadcn`](examples/shadcn) is a small shadcn app running as a View: an [ordinary page](examples/shadcn/src/pages/OrdersPage.tsx) with a router and context, its [app config](examples/shadcn/src/mcp/orders.app.tsx), its [build config](examples/shadcn/vite.mcp.config.ts) and its [server](examples/shadcn/server.ts) with a stand-in API. CI [runs it end to end](test/example.e2e.test.ts) in a test host. From a clone of this repo, with Node 22.18+:
+
+```sh
+corepack pnpm install
+corepack pnpm build
+corepack pnpm exec vite build --config examples/shadcn/vite.mcp.config.ts
+node examples/shadcn/server.ts
+```
+
+The server listens on `http://127.0.0.1:3000/mcp` and has no sign-in. To reach it from Claude or ChatGPT, put a tunnel in front and name its host: `PUBLIC_HOST=your-tunnel.example.com node examples/shadcn/server.ts`. Anyone with that URL can then call it.
+
 ## How it fits together
 
 | You write | Becomes |
