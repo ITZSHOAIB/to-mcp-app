@@ -112,7 +112,7 @@ Add your server as a custom connector in Claude, or as a custom MCP server in Ch
 
 ## Example
 
-[`examples/shadcn`](examples/shadcn) is a small shadcn app running as a View: an [ordinary page](examples/shadcn/src/pages/OrdersPage.tsx) with a router and context, its [app config](examples/shadcn/src/mcp/orders.app.tsx), its [build config](examples/shadcn/vite.mcp.config.ts) and its [server](examples/shadcn/server.ts) with a stand-in API. CI [runs it end to end](test/example.e2e.test.ts) in a test host. From a clone of this repo, with Node 22.18+:
+[`examples/shadcn`](examples/shadcn) is a small shadcn app running as a View: an [ordinary page](examples/shadcn/src/pages/OrdersPage.tsx) with a router and context, its [app config](examples/shadcn/src/mcp/orders.app.tsx), its [build config](examples/shadcn/vite.mcp.config.ts) and its [server](examples/shadcn/server.ts) with a stand-in API. CI [runs it end to end](test/example.e2e.test.ts) in a test host. From a clone of this repo, with Node 22.22+:
 
 ```sh
 corepack pnpm install

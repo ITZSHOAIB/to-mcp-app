@@ -70,7 +70,9 @@ function OrderList({ title }: { title: string }) {
       </CardHeader>
       <CardContent className="px-2">
         {orders.isPending && <Loading label="Loading orders" />}
-        {orders.isError && <LoadError message="Could not load your orders." onRetry={() => orders.refetch()} />}
+        {orders.isError && !orders.data && (
+          <LoadError message="Could not load your orders." onRetry={() => orders.refetch()} />
+        )}
         {count === 0 && <p className="px-2 py-6 text-center text-sm text-muted-foreground">No orders yet.</p>}
         <ul>
           {orders.data?.map((order) => (
@@ -114,7 +116,9 @@ function OrderDetail({ onAsk }: Pick<Props, "onAsk">) {
       </CardHeader>
       <CardContent>
         {order.isPending && <Loading label="Loading the order" />}
-        {order.isError && <LoadError message="Could not load this order." onRetry={() => order.refetch()} />}
+        {order.isError && !order.data && (
+          <LoadError message="Could not load this order." onRetry={() => order.refetch()} />
+        )}
         {order.data && <Summary order={order.data} onAsk={onAsk} />}
       </CardContent>
     </Card>
@@ -130,7 +134,11 @@ function Summary({ order, onAsk }: { order: Order } & Pick<Props, "onAsk">) {
   const [confirming, setConfirming] = useState<boolean | null>(null);
   const refund = useMutation({
     mutationFn: () => api<Order>(`/api/orders/${order.id}/refund`, { method: "POST" }),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ["orders"] }),
+    // The answer is the refunded order: show it now, so a failed reload never offers the refund again.
+    onSuccess: (refunded) => {
+      queries.setQueryData(["orders", order.id], refunded);
+      void queries.invalidateQueries({ queryKey: ["orders"] });
+    },
   });
   const ask = (
     <Button onClick={() => onAsk(order.id)} className="flex-1">
@@ -142,7 +150,9 @@ function Summary({ order, onAsk }: { order: Order } & Pick<Props, "onAsk">) {
     <div className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold tracking-tight break-words">{order.item}</h1>
+          <h1 ref={focus} tabIndex={-1} className="text-lg font-semibold tracking-tight break-words outline-none">
+            {order.item}
+          </h1>
           <p className="text-sm text-muted-foreground">Order {order.id}</p>
         </div>
         <Status status={order.status} />
@@ -155,7 +165,12 @@ function Summary({ order, onAsk }: { order: Order } & Pick<Props, "onAsk">) {
       )}
       {order.status === "refunded" ? (
         <>
-          <p role="status" className="text-sm text-muted-foreground">
+          <p
+            role="status"
+            ref={refund.isSuccess ? focus : undefined}
+            tabIndex={-1}
+            className="text-sm text-muted-foreground outline-none"
+          >
             {money(order.total)} was refunded to the customer.
           </p>
           <div className="flex">{ask}</div>
@@ -165,7 +180,15 @@ function Summary({ order, onAsk }: { order: Order } & Pick<Props, "onAsk">) {
           <legend className="sr-only">Confirm the refund</legend>
           <p className="text-sm">Refund {money(order.total)} to the customer? This cannot be undone.</p>
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="outline" ref={focus} disabled={refund.isPending} onClick={() => setConfirming(false)}>
+            <Button
+              variant="outline"
+              ref={focus}
+              disabled={refund.isPending}
+              onClick={() => {
+                setConfirming(false);
+                refund.reset();
+              }}
+            >
               Cancel
             </Button>
             <Button variant="destructive" disabled={refund.isPending} onClick={() => refund.mutate()}>
