@@ -44,11 +44,13 @@ function Loading({ label }: { label: string }) {
   );
 }
 
-function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+type LoadErrorProps = { message: string; onRetry: () => void; focusRetry?: boolean };
+
+function LoadError({ message, onRetry, focusRetry }: LoadErrorProps) {
   return (
     <div role="alert" className="flex flex-col items-start gap-3 py-2">
       <p className="text-sm">{message}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
+      <Button variant="outline" size="sm" ref={focusRetry ? focus : undefined} onClick={onRetry}>
         Try again
       </Button>
     </div>
@@ -123,16 +125,20 @@ function OrderDetail({ onAsk }: Pick<Props, "onAsk">) {
       </CardHeader>
       <CardContent>
         {order.isPending && <Loading label="Loading the order" />}
-        {order.isError && !order.data && (
-          <LoadError message="Could not load this order." onRetry={() => order.refetch()} />
+        {order.isError && (
+          <LoadError
+            message={order.data ? "Could not refresh. This order may be out of date." : "Could not load this order."}
+            onRetry={() => order.refetch()}
+            focusRetry={!!order.data}
+          />
         )}
-        {order.data && <Summary order={order.data} onAsk={onAsk} />}
+        {order.data && <Summary order={order.data} stale={order.isError} onAsk={onAsk} />}
       </CardContent>
     </Card>
   );
 }
 
-function Summary({ order, onAsk }: { order: Order } & Pick<Props, "onAsk">) {
+function Summary({ order, stale, onAsk }: { order: Order; stale: boolean } & Pick<Props, "onAsk">) {
   const money = useMoney();
   const queries = useQueryClient();
   // null until asked, so focus moves only after the user has touched the refund.
@@ -145,8 +151,8 @@ function Summary({ order, onAsk }: { order: Order } & Pick<Props, "onAsk">) {
       queries.setQueryData<Order[]>(["orders"], (list) => list?.map((o) => (o.id === refunded.id ? refunded : o)));
       void queries.invalidateQueries({ queryKey: ["orders"] });
     },
-    // The refund may have gone through with only its answer lost: read the order again.
-    onError: () => void queries.invalidateQueries({ queryKey: ["orders"] }),
+    // The refund may have gone through with only its answer lost: stay pending until the order is read again.
+    onError: () => queries.invalidateQueries({ queryKey: ["orders"] }),
   });
   const ask = (
     <Button onClick={() => onAsk(order)} className="flex-1">
@@ -175,7 +181,7 @@ function Summary({ order, onAsk }: { order: Order } & Pick<Props, "onAsk">) {
         <>
           <p
             role="status"
-            ref={refund.isSuccess ? focus : undefined}
+            ref={refund.isIdle ? undefined : focus}
             tabIndex={-1}
             className="text-sm text-muted-foreground outline-none"
           >
@@ -183,7 +189,7 @@ function Summary({ order, onAsk }: { order: Order } & Pick<Props, "onAsk">) {
           </p>
           <div className="flex">{ask}</div>
         </>
-      ) : confirming ? (
+      ) : stale ? null : confirming ? (
         <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
           <legend className="sr-only">Confirm the refund</legend>
           <p className="text-sm">Refund {money(order.total)} to the customer? This cannot be undone.</p>

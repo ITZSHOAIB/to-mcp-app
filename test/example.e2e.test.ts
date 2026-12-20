@@ -132,11 +132,23 @@ it("tells the model an order is refunded once it is", async () => {
 
 it("reads the order again when a refund's answer is lost, and shows what happened", async () => {
   const { view } = await openThroughFaults((method) => method === "POST", { applied: true });
-  await view.getByRole("button", { name: "Refund order" }).click();
-  await view.getByRole("button", { name: "Confirm refund" }).click();
+  await view.getByRole("button", { name: "Refund order" }).press("Enter");
+  await view.getByRole("button", { name: "Confirm refund" }).press("Enter");
   await view.getByText("Refunded", { exact: true }).waitFor({ timeout: 10_000 });
   expect(await view.getByRole("button", { name: "Confirm refund" }).count()).toBe(0);
   expect(await view.getByRole("alert").count()).toBe(0);
+  await expect.poll(() => focused(view), { timeout: 10_000 }).toBe("€42.00 was refunded to the customer.");
+});
+
+it("offers nothing on an order it cannot read again after a refund's answer is lost", async () => {
+  const { view } = await openThroughFaults((method, sent) => method === "POST" || sent.length > 0, { applied: true });
+  await view.getByRole("button", { name: "Refund order" }).press("Enter");
+  await view.getByRole("button", { name: "Confirm refund" }).press("Enter");
+  await view.getByText("may be out of date").waitFor({ timeout: 20_000 });
+  for (const name of ["Confirm refund", "Refund order", "Ask about this order"]) {
+    expect(await view.getByRole("button", { name }).count()).toBe(0);
+  }
+  await expect.poll(() => focused(view), { timeout: 10_000 }).toBe("Try again");
 });
 
 it("says the list may be out of date when it cannot be reloaded, still showing the refund", async () => {
