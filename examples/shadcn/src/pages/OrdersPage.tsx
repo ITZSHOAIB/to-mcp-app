@@ -164,7 +164,11 @@ function Summary({ order, stale, onAsk }: { order: Order; stale: boolean } & Pic
     <div className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 ref={focus} tabIndex={-1} className="text-lg font-semibold tracking-tight break-words outline-none">
+          <h1
+            ref={stale ? undefined : focus}
+            tabIndex={-1}
+            className="text-lg font-semibold tracking-tight break-words outline-none"
+          >
             {order.item}
           </h1>
           <p className="text-sm text-muted-foreground">Order {order.id}</p>

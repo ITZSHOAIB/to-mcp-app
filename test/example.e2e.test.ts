@@ -168,6 +168,18 @@ it("says so when there are no orders", async () => {
   await view.getByText("No orders yet.").waitFor({ timeout: 10_000 });
 });
 
+it("moves focus to the order once Try again has read it", async () => {
+  let failing = false;
+  const { view } = await openThroughFaults((method) => method === "GET" && failing);
+  await view.getByRole("link", { name: "All orders" }).click();
+  failing = true;
+  await view.getByRole("link", { name: /A-100/ }).press("Enter");
+  await view.getByText("may be out of date").waitFor({ timeout: 20_000 });
+  failing = false;
+  await view.getByRole("button", { name: "Try again" }).press("Enter");
+  await expect.poll(() => focused(view), { timeout: 10_000 }).toBe("Keyboard");
+});
+
 it("keeps keyboard focus on what the user just opened or did", async () => {
   const { view } = await openOrders();
   await view.getByRole("link", { name: /A-100/ }).press("Enter");
