@@ -11,7 +11,8 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": { "to-mcp-app/server": ["./src/server.ts"] }
   },
   "include": ["src", "test", "scripts", "*.ts"]
 }

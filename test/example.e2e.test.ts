@@ -1,0 +1,110 @@
+// The shadcn example, built and served with its own files, as a user would run it: an unchanged
+// component with a router, context, a read route, a write route and a message action, in the fake host.
+import { execFile, spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import type { FrameLocator } from "playwright";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { type Host, openServer, startHost } from "./e2e/harness.js";
+import { HOST_COLORS } from "./e2e/host/colors.js";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const run = promisify(execFile);
+const bin = (name: string) => `${root}node_modules/.bin/${name}`;
+
+let host: Host;
+let example: typeof import("../examples/shadcn/server.js");
+let api: Awaited<ReturnType<typeof example.startApi>>;
+
+beforeAll(async () => {
+  // The example imports the package by name, so it runs against the built package.
+  await run(bin("tsc"), ["-p", "tsconfig.build.json"], { cwd: root });
+  await run(bin("vite"), ["build", "--config", "examples/shadcn/vite.mcp.config.ts"], { cwd: root });
+  example = await import("../examples/shadcn/server.js");
+  host = await startHost();
+});
+
+afterAll(() => host?.close());
+
+async function openOrders() {
+  await api?.close();
+  api = await example.startApi();
+  const opened = await openServer(host, example.createServer(api.url), "orders");
+  await opened.view.getByRole("link", { name: "A-100" }).waitFor({ timeout: 10_000 });
+  return opened;
+}
+
+afterAll(() => api?.close());
+
+const rows = (view: FrameLocator) => view.getByRole("listitem").allTextContents();
+
+it("loads the orders through the read route, formatted by the wrapper's providers", async () => {
+  const { view } = await openOrders();
+  expect(await rows(view)).toEqual([
+    expect.stringMatching(/A-100.*€42\.00.*paid/),
+    expect.stringMatching(/B-200.*paid/),
+  ]);
+});
+
+it("opens one order in the memory router and refunds it through the write route", async () => {
+  const { view } = await openOrders();
+  await view.getByRole("link", { name: "A-100" }).click();
+  await view.getByRole("heading", { name: "Order A-100" }).waitFor({ timeout: 10_000 });
+  await view.getByRole("button", { name: "Refund" }).click();
+  await view.getByText("refunded").waitFor({ timeout: 10_000 });
+  await view.getByRole("link", { name: "All orders" }).click();
+  await expect
+    .poll(() => rows(view), { timeout: 10_000 })
+    .toEqual([expect.stringMatching(/A-100.*refunded/), expect.stringMatching(/B-200.*paid/)]);
+});
+
+it("asks the model about an order, telling it what the View shows first", async () => {
+  const { page, view } = await openOrders();
+  await view.getByRole("link", { name: "B-200" }).click();
+  await view.getByRole("button", { name: "Ask about this order" }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.conversation), { timeout: 10_000 })
+    .toEqual([
+      { kind: "context", text: expect.stringContaining("B-200") },
+      { kind: "message", text: expect.stringContaining("B-200") },
+    ]);
+});
+
+it("paints shadcn surfaces with the host's light and dark theme", async () => {
+  const { page, view } = await openOrders();
+  const card = view.locator("[data-slot=card]").first();
+  const colors = () =>
+    card.evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }));
+  const host = (theme: "light" | "dark") => ({
+    background: HOST_COLORS[theme].background,
+    color: HOST_COLORS[theme].text,
+  });
+  await expect.poll(colors).toEqual(host("light"));
+  await page.evaluate(() => window.setHostTheme("dark"));
+  await expect.poll(colors).toEqual(host("dark"));
+});
+
+it("runs as a real server that lists its tools over HTTP", async () => {
+  const server = spawn(process.execPath, ["examples/shadcn/server.ts"], {
+    cwd: root,
+    env: { ...process.env, PORT: "0" },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  try {
+    const url = await new Promise<string>((resolve, reject) => {
+      server.stdout.on("data", (chunk) => {
+        const found = /http:\S+\/mcp/.exec(String(chunk));
+        if (found) resolve(found[0]);
+      });
+      server.on("exit", (code) => reject(new Error(`the server exited with ${code}`)));
+    });
+    const client = new Client({ name: "e2e", version: "0.0.0" });
+    await client.connect(new StreamableHTTPClientTransport(new URL(url)));
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name).sort()).toEqual(["orders", "orders__fetch"]);
+    await client.close();
+  } finally {
+    server.kill();
+  }
+});
