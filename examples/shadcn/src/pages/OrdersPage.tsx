@@ -1,10 +1,12 @@
 // An ordinary page of an ordinary app: it loads and changes data with fetch, uses the router and the
 // app's context, and takes a callback prop. It knows nothing about MCP.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, Route, Routes, useParams } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useMoney } from "@/lib/currency";
 
 type Order = { id: string; item: string; total: number; status: "paid" | "refunded" };
@@ -18,37 +20,77 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function OrdersPage({ title, onAsk }: Props) {
   return (
-    <Routes>
-      <Route path="/" element={<OrderList title={title} />} />
-      <Route path="/orders/:id" element={<OrderDetail onAsk={onAsk} />} />
-    </Routes>
+    <div className="mx-auto w-full max-w-lg">
+      <Routes>
+        <Route path="/" element={<OrderList title={title} />} />
+        <Route path="/orders/:id" element={<OrderDetail onAsk={onAsk} />} />
+      </Routes>
+    </div>
   );
 }
 
 const Status = ({ status }: Pick<Order, "status">) => (
-  <Badge variant={status === "paid" ? "default" : "secondary"}>{status}</Badge>
+  <Badge variant={status === "paid" ? "secondary" : "outline"}>{status === "paid" ? "Paid" : "Refunded"}</Badge>
 );
+
+function Loading({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="flex flex-col gap-3 py-2">
+      <Skeleton className="h-9 w-full" />
+      <Skeleton className="h-9 w-full" />
+    </div>
+  );
+}
+
+function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col items-start gap-3 py-2">
+      <p className="text-sm">{message}</p>
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  );
+}
 
 function OrderList({ title }: { title: string }) {
   const money = useMoney();
   const orders = useQuery({ queryKey: ["orders"], queryFn: () => api<Order[]>("/api/orders") });
+  const count = orders.data?.length;
 
   return (
-    <Card>
-      <CardHeader>
-        <h1 className="font-semibold">{title}</h1>
+    <Card className="gap-2 pb-2">
+      <CardHeader className="flex items-baseline justify-between gap-2">
+        <h1 className="font-semibold tracking-tight">{title}</h1>
+        {!!count && (
+          <p className="text-sm text-muted-foreground">
+            {count} {count === 1 ? "order" : "orders"}
+          </p>
+        )}
       </CardHeader>
-      <CardContent>
-        {orders.isError && <p role="alert">Could not load your orders.</p>}
-        <ul className="divide-y">
+      <CardContent className="px-2">
+        {orders.isPending && <Loading label="Loading orders" />}
+        {orders.isError && <LoadError message="Could not load your orders." onRetry={() => orders.refetch()} />}
+        {count === 0 && <p className="px-2 py-6 text-center text-sm text-muted-foreground">No orders yet.</p>}
+        <ul>
           {orders.data?.map((order) => (
-            <li key={order.id} className="flex items-center gap-3 py-2">
-              <Button asChild variant="link" size="sm">
-                <Link to={`/orders/${order.id}`}>{order.id}</Link>
-              </Button>
-              <span className="flex-1">{order.item}</span>
-              <span className="text-muted-foreground">{money(order.total)}</span>
-              <Status status={order.status} />
+            <li key={order.id} className="border-t first:border-t-0">
+              <Link
+                to={`/orders/${order.id}`}
+                className="flex min-h-14 items-center gap-3 rounded-md px-2 py-2 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{order.item}</span>
+                  <span className="block text-xs text-muted-foreground">{order.id}</span>
+                </span>
+                <span className="flex flex-col items-end gap-1">
+                  <span className="text-sm tabular-nums">{money(order.total)}</span>
+                  <Status status={order.status} />
+                </span>
+                <span aria-hidden="true" className="text-muted-foreground">
+                  ›
+                </span>
+              </Link>
             </li>
           ))}
         </ul>
@@ -59,42 +101,91 @@ function OrderList({ title }: { title: string }) {
 
 function OrderDetail({ onAsk }: Pick<Props, "onAsk">) {
   const { id = "" } = useParams();
-  const money = useMoney();
-  const queries = useQueryClient();
   const order = useQuery({ queryKey: ["orders", id], queryFn: () => api<Order>(`/api/orders/${id}`) });
-  const refund = useMutation({
-    mutationFn: () => api<Order>(`/api/orders/${id}/refund`, { method: "POST" }),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ["orders"] }),
-  });
 
   return (
     <Card>
       <CardHeader>
-        <Button asChild variant="link" size="sm" className="px-0">
-          <Link to="/">All orders</Link>
+        <Button asChild variant="link" size="sm" className="-ml-1 h-8 px-1 text-muted-foreground">
+          <Link to="/">
+            <span aria-hidden="true">‹</span> All orders
+          </Link>
         </Button>
-        <h1 className="font-semibold">Order {id}</h1>
       </CardHeader>
-      <CardContent className="flex flex-col items-start gap-3">
-        {order.isError && <p role="alert">Could not load this order.</p>}
-        {refund.isError && <p role="alert">The refund failed.</p>}
-        {order.data && (
-          <>
-            <p>
-              {order.data.item}, {money(order.data.total)}
-            </p>
-            <Status status={order.data.status} />
-            <div className="flex gap-2">
-              <Button disabled={order.data.status !== "paid" || refund.isPending} onClick={() => refund.mutate()}>
-                Refund
-              </Button>
-              <Button variant="outline" onClick={() => onAsk(id)}>
-                Ask about this order
-              </Button>
-            </div>
-          </>
-        )}
+      <CardContent>
+        {order.isPending && <Loading label="Loading the order" />}
+        {order.isError && <LoadError message="Could not load this order." onRetry={() => order.refetch()} />}
+        {order.data && <Summary order={order.data} onAsk={onAsk} />}
       </CardContent>
     </Card>
+  );
+}
+
+const focus = (element: HTMLElement | null) => element?.focus();
+
+function Summary({ order, onAsk }: { order: Order } & Pick<Props, "onAsk">) {
+  const money = useMoney();
+  const queries = useQueryClient();
+  // null until asked, so focus moves only after the user has touched the refund.
+  const [confirming, setConfirming] = useState<boolean | null>(null);
+  const refund = useMutation({
+    mutationFn: () => api<Order>(`/api/orders/${order.id}/refund`, { method: "POST" }),
+    onSuccess: () => queries.invalidateQueries({ queryKey: ["orders"] }),
+  });
+  const ask = (
+    <Button onClick={() => onAsk(order.id)} className="flex-1">
+      Ask about this order
+    </Button>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold tracking-tight break-words">{order.item}</h1>
+          <p className="text-sm text-muted-foreground">Order {order.id}</p>
+        </div>
+        <Status status={order.status} />
+      </div>
+      <p className="text-3xl font-semibold tabular-nums">{money(order.total)}</p>
+      {refund.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          The refund did not go through. Nothing was changed on this screen; try again.
+        </p>
+      )}
+      {order.status === "refunded" ? (
+        <>
+          <p role="status" className="text-sm text-muted-foreground">
+            {money(order.total)} was refunded to the customer.
+          </p>
+          <div className="flex">{ask}</div>
+        </>
+      ) : confirming ? (
+        <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
+          <legend className="sr-only">Confirm the refund</legend>
+          <p className="text-sm">Refund {money(order.total)} to the customer? This cannot be undone.</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" ref={focus} disabled={refund.isPending} onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" disabled={refund.isPending} onClick={() => refund.mutate()}>
+              {refund.isPending ? "Refunding…" : "Confirm refund"}
+            </Button>
+          </div>
+        </fieldset>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {ask}
+          <Button
+            variant="outline"
+            className="max-[420px]:w-full"
+            ref={confirming === false ? focus : undefined}
+            onClick={() => setConfirming(true)}
+          >
+            Refund order
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

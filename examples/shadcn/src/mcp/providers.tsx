@@ -6,7 +6,8 @@ import { MemoryRouter } from "react-router";
 import { CurrencyProvider } from "@/lib/currency";
 import "../index.css";
 
-const queries = new QueryClient();
+// One retry, so a failure is on screen in seconds.
+const queries = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 
 export function Providers({ children }: { children: ReactNode }) {
   return (

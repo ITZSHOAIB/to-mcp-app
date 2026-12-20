@@ -15,7 +15,7 @@ const listen = (server: Server, port: number) =>
     server.listen(port, "127.0.0.1", () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)),
   );
 
-export async function startApi() {
+export async function startApi(port = 0) {
   const orders: Order[] = [
     { id: "A-100", item: "Keyboard", total: 42, status: "paid" },
     { id: "B-200", item: "Monitor", total: 180, status: "paid" },
@@ -32,8 +32,12 @@ export async function startApi() {
     if (refund && req.method === "POST") order.status = "refunded";
     reply(200, order);
   });
-  const url = await listen(server, 0);
-  return { url, close: () => new Promise((resolve) => server.close(resolve)) };
+  const url = await listen(server, port);
+  const close = () => {
+    server.closeAllConnections();
+    return new Promise((resolve) => server.close(resolve));
+  };
+  return { url, close };
 }
 
 export function createServer(api: string) {

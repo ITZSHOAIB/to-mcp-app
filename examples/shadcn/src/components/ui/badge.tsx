@@ -7,6 +7,7 @@ const badgeVariants = cva("inline-flex w-fit items-center rounded-full border px
     variant: {
       default: "border-transparent bg-primary text-primary-foreground",
       secondary: "border-transparent bg-secondary text-secondary-foreground",
+      outline: "text-muted-foreground",
     },
   },
   defaultVariants: { variant: "default" },

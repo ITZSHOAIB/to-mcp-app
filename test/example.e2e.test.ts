@@ -31,7 +31,7 @@ async function openOrders() {
   await api?.close();
   api = await example.startApi();
   const opened = await openServer(host, example.createServer(api.url), "orders");
-  await opened.view.getByRole("link", { name: "A-100" }).waitFor({ timeout: 10_000 });
+  await opened.view.getByRole("link", { name: /A-100/ }).waitFor({ timeout: 10_000 });
   return opened;
 }
 
@@ -42,26 +42,43 @@ const rows = (view: FrameLocator) => view.getByRole("listitem").allTextContents(
 it("loads the orders through the read route, formatted by the wrapper's providers", async () => {
   const { view } = await openOrders();
   expect(await rows(view)).toEqual([
-    expect.stringMatching(/A-100.*€42\.00.*paid/),
-    expect.stringMatching(/B-200.*paid/),
+    expect.stringMatching(/Keyboard.*A-100.*€42\.00.*Paid/),
+    expect.stringMatching(/Monitor.*B-200.*Paid/),
   ]);
+  await view.getByText("2 orders").waitFor();
 });
 
-it("opens one order in the memory router and refunds it through the write route", async () => {
+it("refunds an order through the write route, only after the user confirms", async () => {
   const { view } = await openOrders();
-  await view.getByRole("link", { name: "A-100" }).click();
-  await view.getByRole("heading", { name: "Order A-100" }).waitFor({ timeout: 10_000 });
-  await view.getByRole("button", { name: "Refund" }).click();
-  await view.getByText("refunded").waitFor({ timeout: 10_000 });
+  await view.getByRole("link", { name: /A-100/ }).click();
+  await view.getByRole("heading", { name: "Keyboard" }).waitFor({ timeout: 10_000 });
+  await view.getByRole("button", { name: "Refund order" }).click();
+  await view.getByRole("button", { name: "Cancel" }).click();
+  expect(await view.getByText("Paid", { exact: true }).count()).toBe(1);
+  await view.getByRole("button", { name: "Refund order" }).click();
+  await view.getByRole("button", { name: "Confirm refund" }).click();
+  await view.getByText("Refunded", { exact: true }).waitFor({ timeout: 10_000 });
+  expect(await view.getByRole("button", { name: "Refund order" }).count()).toBe(0);
   await view.getByRole("link", { name: "All orders" }).click();
   await expect
     .poll(() => rows(view), { timeout: 10_000 })
-    .toEqual([expect.stringMatching(/A-100.*refunded/), expect.stringMatching(/B-200.*paid/)]);
+    .toEqual([expect.stringMatching(/A-100.*Refunded/), expect.stringMatching(/B-200.*Paid/)]);
+});
+
+it("says so when an order cannot be loaded, and loads it on a second try", async () => {
+  const { view } = await openOrders();
+  const port = Number(new URL(api.url).port);
+  await api.close();
+  await view.getByRole("link", { name: /A-100/ }).click();
+  await view.getByRole("alert").waitFor({ timeout: 20_000 });
+  api = await example.startApi(port);
+  await view.getByRole("button", { name: "Try again" }).click();
+  await view.getByRole("heading", { name: "Keyboard" }).waitFor({ timeout: 10_000 });
 });
 
 it("asks the model about an order, telling it what the View shows first", async () => {
   const { page, view } = await openOrders();
-  await view.getByRole("link", { name: "B-200" }).click();
+  await view.getByRole("link", { name: /B-200/ }).click();
   await view.getByRole("button", { name: "Ask about this order" }).click();
   await expect
     .poll(() => page.evaluate(() => window.conversation), { timeout: 10_000 })
