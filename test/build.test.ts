@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { buildFixture } from "./build-fixture.js";
 
@@ -29,6 +30,13 @@ describe("mcpApps build", () => {
         },
       ],
     });
+  });
+
+  it("reads app configs with the aliases of the project's Vite config file", async () => {
+    const configFile = fileURLToPath(new URL("./fixtures/config-file/vite.config.ts", import.meta.url));
+    const outDir = await buildFixture("config-file", undefined, { configFile });
+    const manifest = JSON.parse(await readFile(join(outDir, "manifest.json"), "utf8"));
+    expect(manifest.apps[0].description).toBe("Say hello.");
   });
 
   it("lists each tool action in the manifest", async () => {
