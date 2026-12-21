@@ -14,5 +14,6 @@
     "noEmit": true,
     "paths": { "to-mcp-app/server": ["./src/server.ts"] }
   },
-  "include": ["src", "test", "scripts", "*.ts"]
+  "include": ["src", "test", "scripts", "*.ts"],
+  "exclude": ["scripts/external-app/files"]
 }
