@@ -1,6 +1,6 @@
 # External real-app acceptance (#19)
 
-The PRD's demo needs "an unmodified component from a real React + shadcn app, including one that fetches its own data". This file records which app proves that, why, and exactly what its component asks of the bridge. The run itself waits for the bridge slices it needs; its results will be added here.
+The PRD's demo needs "an unmodified component from a real React + shadcn app, including one that fetches its own data". This file records which app proves that, why, and exactly what its component asks of the bridge. The run is recorded under Results.
 
 ## Criteria
 
@@ -63,14 +63,46 @@ Left out on purpose: `main.tsx`'s 401/403 handler sends the window to `/login`, 
 
 ## Run plan
 
-A manual run, not CI: a pinned external repo would break our checks for reasons unrelated to us, and #18 is the CI showcase. It starts once #12 and #13 have merged.
+A manual run, not CI: a pinned external repo would break our checks for reasons unrelated to us, and #18 is the CI showcase. Two commands (Docker, git, bun and corepack are needed; set `E2E_BROWSER_CHANNEL=msedge` where Playwright's Chromium is not installed):
 
-1. Clone the app at the pinned commit outside this repo, and start its backend with `docker compose up -d db backend`.
-2. Add `frontend/src/mcp/items.app.tsx` (the component, the wrapper above, and the four routes) and a `vite.mcp.config.ts` with `mcpApps()`. Install to-mcp-app from a local pack of this repo.
-3. Build with `VITE_API_URL` unset, then serve the output with a `forward` hook that sends to `http://localhost:8000` with the superuser token.
-4. Open it in the fake host: list, add, edit and delete an item. Then check it in Claude and ChatGPT as part of #20.
-5. Record the results below, and file each finding as an issue or fix it.
+```text
+EXTERNAL_APP_DIR=<a directory outside this repo> node scripts/external-app/setup.mjs
+EXTERNAL_APP_FRONTEND=<the frontend directory it prints> corepack pnpm external
+```
+
+1. `setup.mjs` clones the app at the pinned commit outside this repo, starts its backend (`docker compose up -d --build db backend`, then the template's own `scripts/prestart.sh` for the tables and the superuser), packs this repo, installs the pack, adds `scripts/external-app/files/` (`items.app.tsx`, `providers.tsx`, `vite.mcp.config.ts`) and builds with `VITE_API_URL` unset.
+2. `pnpm external` (`scripts/external-app/items.run.ts`) logs in as the superuser, serves the View with a `forward` hook that sends to `http://localhost:8000` with that token, and in the fake host lists, adds, edits and deletes an item, checking the API itself after each step.
+3. Check it in Claude and ChatGPT as part of #20.
+
+The backend must be built before anything is added to the frontend: its image builds the template's own frontend from `frontend/package.json` and type-checks all of `frontend/src`, so our additions break that build. `setup.mjs` does it in that order.
 
 ## Results
 
-Not run yet.
+**2026-12-21: passes**, on `a79cf1c`, three runs in a row. The Items component runs with no change to the template's source. The template's tracked files changed only in `frontend/package.json` and `bun.lock`, for the dependency on a local pack of this repo; everything else is the three added files.
+
+| Step | Calls through the bridge | Result |
+|---|---|---|
+| Open | `GET /api/v1/items/?skip=0&limit=100` | The table and "Add Item" render inside the wrapper |
+| Add | `POST /api/v1/items/`, JSON body, then a refetch | Toast "Item created successfully"; the API has the item |
+| Edit | `PUT /api/v1/items/{uuid}`, JSON body | Toast "Item updated successfully"; the API has the new title |
+| Delete | `DELETE /api/v1/items/{uuid}`, no body | Toast "The item was deleted successfully"; the API no longer has it |
+
+The trailing-slash path, the UUID param, the `skip` and `limit` query keys, JSON request bodies and the server's own token (added in `forward`; the component sent none, its `localStorage` being empty) all went through as the research above predicted. The page logged no errors. The bridge needed no change.
+
+**The "To check" list:**
+
+- **Building:** the build imports the app config, and with it the route module and the `@/` alias, in Node without trouble. Two builds: the config's own (2 modules) and the View's (2774).
+- **Bundle size:** `items.html` is 935 KB, one file.
+- **Dialogs:** the Radix portals open inside the View's frame. They are `position: fixed` and centred, so they need a frame taller than themselves (see finding 2).
+- **Clipboard:** not exercised. Left for #20.
+- **Abort on unmount:** not exercised. Left for #20.
+
+### Findings
+
+1. **The fake host's sandbox was stricter than the reference host's. Fixed.** Every dialog in the template is a `<form onSubmit>`. The test host set `sandbox="allow-scripts allow-same-origin"`, so Save did nothing and the page logged `Blocked form submission ... 'allow-forms' permission is not set`. The reference host (`modelcontextprotocol/ext-apps`, `basic-host`) sets `allow-scripts allow-same-origin allow-forms`; the test host now does too (`test/e2e/host/host.ts`). **To check in #20:** that Claude and ChatGPT let a component's own form submit. A host that does not would make every `<form onSubmit>` component silently do nothing.
+2. **The fake host never sizes the frame, so a dialog does not fit. Not a package bug; for #20.** The frame stays at the browser's default 300 by 150, and the 376 px dialog was centred at y = -105, with Save outside it. The run gives the frame 720 by 560, as a chat client would. **To check in #20:** that a modal dialog in a content-sized frame in Claude, ChatGPT and on mobile is reachable.
+3. **Template quirks that `setup.mjs` handles, not findings against the package.** The backend image builds and type-checks the template's frontend (see the order above); the template has no compose service for its migrations and first superuser, so `scripts/prestart.sh` is run in the container; and the template's `bun` frontend is installed with `bun`.
+
+Not found: any case where the bridge dropped, changed or refused a call the component made.
+
+On Windows, `test/example.e2e.test.ts` fails before this change too: it spawns `node_modules/.bin/tsc` without `.cmd`. Linux CI is unaffected.

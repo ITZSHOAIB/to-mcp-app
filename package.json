@@ -42,7 +42,8 @@
     "test:watch": "vitest",
     "e2e": "vitest run --config vitest.e2e.config.ts",
     "deps": "depcruise src --config .dependency-cruiser.cjs",
-    "test:package": "pnpm build && node scripts/check-package.mjs"
+    "test:package": "pnpm build && node scripts/check-package.mjs",
+    "external": "vitest run --config scripts/external-app/vitest.config.ts"
   },
   "dependencies": {
     "@mswjs/interceptors": "0.45.15",

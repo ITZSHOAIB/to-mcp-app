@@ -46,7 +46,8 @@ let calls = 0;
 window.showApp = async ({ src, srcdoc }, result) => {
   const iframe = document.createElement("iframe");
   iframe.title = "View";
-  iframe.sandbox.add("allow-scripts", "allow-same-origin");
+  // As the reference host (modelcontextprotocol/ext-apps basic-host) sets it: a component's own <form> must submit.
+  iframe.sandbox.add("allow-scripts", "allow-same-origin", "allow-forms");
   document.body.append(iframe);
   const view = iframe.contentWindow as Window;
 
