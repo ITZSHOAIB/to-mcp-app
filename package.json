@@ -1,10 +1,22 @@
 {
   "name": "to-mcp-app",
   "version": "0.0.0",
-  "private": true,
   "description": "Run your existing React components as MCP Apps in Claude and ChatGPT.",
+  "keywords": [
+    "mcp",
+    "mcp-apps",
+    "model-context-protocol",
+    "react",
+    "claude",
+    "chatgpt",
+    "vite"
+  ],
   "license": "MIT",
   "author": "Sohab Sk",
+  "homepage": "https://github.com/ITZSHOAIB/to-mcp-app#readme",
+  "bugs": {
+    "url": "https://github.com/ITZSHOAIB/to-mcp-app/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ITZSHOAIB/to-mcp-app.git"
@@ -33,6 +45,9 @@
     "dist"
   ],
   "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "rimraf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit && tsc -p examples/shadcn",
@@ -43,7 +58,9 @@
     "e2e": "vitest run --config vitest.e2e.config.ts",
     "deps": "depcruise src --config .dependency-cruiser.cjs",
     "test:package": "pnpm build && node scripts/check-package.mjs",
-    "external": "vitest run --config scripts/external-app/vitest.config.ts"
+    "external": "vitest run --config scripts/external-app/vitest.config.ts",
+    "changeset": "changeset",
+    "changeset:publish": "pnpm build && changeset publish"
   },
   "dependencies": {
     "@mswjs/interceptors": "0.45.15",
@@ -72,6 +89,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
+    "@changesets/changelog-github": "1.0.1",
+    "@changesets/cli": "3.0.3",
     "@modelcontextprotocol/client": "2.5.0",
     "@modelcontextprotocol/core": "2.5.0",
     "@modelcontextprotocol/ext-apps": "2.1.0",
