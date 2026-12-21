@@ -79,6 +79,16 @@ export async function openApp(
     apps: { [app]: { open: () => ({ text: `Opened ${app}.`, data }), actions, forward } },
     serverUrl: "https://mcp.test/mcp",
   });
+  return openServer(host, server, app, { srcdoc });
+}
+
+/** Calls the app's open tool on an already set up server and shows its View in the host. */
+export async function openServer(
+  host: Host,
+  server: McpServer,
+  app: string,
+  { srcdoc = false }: { srcdoc?: boolean } = {},
+): Promise<{ page: Page; view: FrameLocator }> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
   const client = new Client({ name: "e2e-host", version: "0.0.0" });

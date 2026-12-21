@@ -9,6 +9,7 @@ import { glob } from "tinyglobby";
 import {
   build,
   type InlineConfig,
+  loadConfigFromFile,
   mergeConfig,
   normalizePath,
   type Plugin,
@@ -80,8 +81,9 @@ async function buildApps(options: McpAppsOptions, config: ResolvedConfig, base: 
   if (!files.length) throw new Error(`${NAME}: no app configs match ${JSON.stringify(options.apps)} in ${root}.`);
 
   const outDir = resolve(root, options.outDir);
+  const loading = await withConfigFile(base, config);
   const apps: { file: string; app: AppDefinition }[] = [];
-  for (const file of files.sort()) apps.push({ file, app: await loadApp(file, root, base) });
+  for (const file of files.sort()) apps.push({ file, app: await loadApp(file, root, loading) });
 
   const seen = new Map<string, string>();
   for (const { file, app } of apps) {
@@ -258,6 +260,14 @@ async function nestedBase(user: UserConfig, config: ResolvedConfig): Promise<Inl
   if (config.configFile) return { ...shared, configFile: config.configFile };
   const plugins = (await flatten(user.plugins)).filter((p) => p.name !== NAME);
   return { ...user, ...shared, configFile: false, plugins };
+}
+
+/** `runnerImport` reads no config file, so the file's aliases and plugins are merged in by hand. */
+async function withConfigFile(base: InlineConfig, config: ResolvedConfig): Promise<InlineConfig> {
+  if (!config.configFile) return base;
+  const env = { command: "build" as const, mode: config.mode };
+  const loaded = await nested(() => loadConfigFromFile(env, config.configFile, config.root, config.logLevel));
+  return mergeConfig(loaded?.config ?? {}, base);
 }
 
 async function flatten(option: PluginOption | undefined): Promise<Plugin[]> {
