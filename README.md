@@ -37,7 +37,7 @@ MCP Apps let an MCP server show interactive UI inside AI hosts. Your components 
 - Actions must go through the host as tool calls. Outside network access is blocked.
 - There is no app root: your providers, router and theme are missing.
 
-to-mcp-app is that glue, built on the official [`@modelcontextprotocol/ext-apps`](https://www.npmjs.com/package/@modelcontextprotocol/ext-apps) SDK.
+to-mcp-app is that glue, built on the official [`@modelcontextprotocol/ext-apps`](https://www.npmjs.com/package/@modelcontextprotocol/ext-apps) SDK. For why this matters to an existing product, read [MCP Apps are the future of SaaS](https://sohab.dev/blog/mcp-apps-are-the-future-of-saas).
 
 ## Install
 
@@ -406,4 +406,4 @@ Verified on Claude (web, desktop, Android, iOS) and ChatGPT. Hosts that implemen
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), by [Sohab Sk](https://sohab.dev).
