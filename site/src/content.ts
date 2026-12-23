@@ -128,18 +128,31 @@ export const FAQ = [
   },
 ];
 
-export const AUTHORS = [
+export const FOOTER = [
   {
-    name: "Sohab Sk",
-    site: "https://sohab.dev",
-    post: "MCP Apps are the future of SaaS",
-    href: "https://sohab.dev/blog/mcp-apps-are-the-future-of-saas",
+    title: "Project",
+    links: [
+      { name: "Docs", href: LINKS.readme },
+      { name: "GitHub", href: LINKS.github },
+      { name: "npm", href: LINKS.npm },
+      { name: "Releases", href: `${LINKS.github}/releases` },
+      { name: "MIT licence", href: LINKS.license },
+    ],
   },
   {
-    name: "Smith Gajjar",
-    site: "https://www.smithgajjar.dev",
-    post: "MCP Apps in a Nutshell",
-    href: "https://www.smithgajjar.dev/p/mcp-apps-in-a-nutshell",
+    title: "Read",
+    links: [
+      { name: "MCP Apps are the future of SaaS", href: "https://sohab.dev/blog/mcp-apps-are-the-future-of-saas" },
+      { name: "MCP Apps in a Nutshell", href: "https://www.smithgajjar.dev/p/mcp-apps-in-a-nutshell" },
+      { name: "Security notes", href: LINKS.security },
+    ],
+  },
+  {
+    title: "Made by",
+    links: [
+      { name: "Sohab Sk", href: "https://sohab.dev" },
+      { name: "Smith Gajjar", href: "https://www.smithgajjar.dev" },
+    ],
   },
 ];
 

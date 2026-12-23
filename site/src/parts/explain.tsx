@@ -264,8 +264,8 @@ export function KnowsDemo() {
 export function Questions() {
   return (
     <div className="faq">
-      {FAQ.map(({ q, a }) => (
-        <details key={q}>
+      {FAQ.map(({ q, a }, index) => (
+        <details key={q} name="faq" open={index === 0}>
           <summary>{q}</summary>
           <p>{a}</p>
         </details>

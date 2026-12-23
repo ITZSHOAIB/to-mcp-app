@@ -66,7 +66,7 @@ html:has(.page[data-dark]) {
   padding-block: clamp(96px, 11vw, 168px);
 }
 /* Every other section sits on a band, so it is clear where one ends. */
-.band + :is(.dusk, .close) {
+.band + .dusk {
   margin-top: 12px;
 }
 .band {
@@ -178,10 +178,6 @@ html:has(.page[data-dark]) {
   from {
     transform: translateY(-90px);
   }
-}
-/* The other sections have room above them for the header. */
-#start {
-  scroll-margin-top: 84px;
 }
 .page .brand {
   font-size: 22px;
@@ -1533,8 +1529,7 @@ html:has(.page[data-dark]) {
   border-radius: 30px;
   color: #fff;
 }
-.dusk-sky,
-.close-sky {
+.dusk-sky {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -1588,87 +1583,133 @@ html:has(.page[data-dark]) {
   line-height: 1.4;
 }
 
-/* Questions, close, footer */
+/* Questions, and the ending */
 .page .narrow {
   max-width: 860px;
 }
 .page .faq {
-  margin-top: 30px;
+  margin-top: 48px;
+}
+.page .faq details + details {
+  border-top: 1px solid var(--line);
 }
 .page .faq summary {
   font-size: 21px;
   font-weight: 500;
-  padding-block: 18px;
+  padding-block: 24px;
+}
+.page .faq summary::after {
+  color: var(--soft);
 }
 .page .faq details p {
   color: var(--soft);
-  padding-bottom: 22px;
-  max-width: 60ch;
+  padding-bottom: 32px;
+  max-width: 62ch;
+  line-height: 1.65;
 }
-.page .close {
+.end {
   position: relative;
   isolation: isolate;
-  overflow: clip;
-  border-radius: 30px;
+  margin-inline: -12px;
   color: #10222a;
+}
+.page[data-dark] .end {
+  color: #fff;
+}
+.end-scene,
+.end-scene img {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+.end-scene {
+  --low: 11%;
+  overflow: hidden;
+  mask: linear-gradient(transparent var(--low), #000 calc(var(--low) + 28%));
+}
+/* The Alps are set low, so the words stand on sky and not on the peaks. */
+.end-scene img {
+  top: var(--low);
+  object-fit: cover;
+  object-position: 50% 100%;
+}
+.page[data-dark] .end-scene {
+  --low: 0%;
+}
+/* Dark ground under the links. */
+.end-scene::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 62%;
+  background: linear-gradient(#0c161a00, #0c161ad9 55%, #0c161af5);
+}
+.end section {
   display: grid;
   justify-items: center;
   text-align: center;
-  gap: 26px;
-  padding: 64px 20px 250px;
+  gap: 28px;
+  padding: 128px 20px 300px;
 }
-/* Taller than the panel, so the words stand on sky. */
-.close-sky {
-  height: 180%;
-  object-position: 50% 0;
-}
-.page .close .object {
-  width: 210px;
+.end .object {
+  width: 150px;
   filter: drop-shadow(0 16px 14px #0005);
+  animation: float 6s ease-in-out infinite alternate;
 }
-.page .close h2 {
-  font-size: clamp(38px, 5.4vw, 74px);
-  max-width: 11em;
+.page .end h2 {
+  font-size: clamp(38px, 5vw, 70px);
 }
-.page .close p {
+.end section p {
+  font-size: 20px;
   font-weight: 500;
 }
 .page footer {
-  width: min(1160px, 100% - 24px);
+  width: min(1160px, 100% - 48px);
   margin-inline: auto;
-  padding: 44px 0 120px;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 26px;
+  padding-bottom: 56px;
+  color: #fff;
   font-size: 16px;
 }
-.page footer ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 56px;
+.foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  gap: 48px 88px;
 }
-.page footer li a:first-child {
-  display: block;
-  width: max-content;
+.foot b {
+  font-size: 26px;
   font-weight: 600;
+  letter-spacing: -0.03em;
 }
-.page footer li span a:first-child {
-  display: inline;
-  font-weight: 400;
+.foot-brand p {
+  margin-top: 6px;
 }
-.page footer p:not(.credits) a {
-  margin-right: 14px;
+.foot h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 12px;
 }
-.page footer li span,
+.foot-brand p,
+.foot li a,
 .page .credits {
-  color: var(--soft);
+  color: #c9d3d6;
+}
+.foot li a {
+  display: inline-block;
+  padding-block: 5px;
+  text-decoration: none;
+}
+.page footer a:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .page .credits {
-  grid-column: 1 / -1;
-  font-size: 15px;
-}
-.page .credits a {
-  margin: 0;
+  margin-top: 64px;
+  padding-top: 24px;
+  border-top: 1px solid #ffffff2b;
+  font-size: 14px;
 }
 
 @media (max-width: 980px) {
@@ -1708,8 +1749,7 @@ html:has(.page[data-dark]) {
     padding: 8px 8px 0;
   }
   .page .hero,
-  .dusk,
-  .page .close {
+  .dusk {
     border-radius: 22px;
   }
   .page .nav nav a:nth-of-type(-n + 3) {
@@ -1801,8 +1841,7 @@ html:has(.page[data-dark]) {
   .setup,
   .rules,
   .fit,
-  .dusk-body,
-  .page footer {
+  .dusk-body {
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
   }
@@ -1877,7 +1916,20 @@ html:has(.page[data-dark]) {
   .page .hero {
     padding-bottom: 160px;
   }
-  .page .close {
-    padding-bottom: 180px;
+  .end {
+    margin-inline: -8px;
+  }
+  .end-scene {
+    --low: 0%;
+  }
+  .end section {
+    padding-block: 96px 200px;
+  }
+  .foot {
+    grid-template-columns: 1fr 1fr;
+    gap: 40px 24px;
+  }
+  .foot-brand {
+    grid-column: 1 / -1;
   }
 }

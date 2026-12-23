@@ -9,7 +9,7 @@ import key from "./assets/key.webp";
 import signpost from "./assets/signpost.webp";
 import toggle from "./assets/toggle.webp";
 import twilight from "./assets/twilight.webp";
-import { AUTHORS, LEAD, LINKS, PAINTINGS, PHOTO } from "./content.js";
+import { FOOTER, LEAD, LINKS, PAINTINGS, PHOTO } from "./content.js";
 import { Install } from "./parts/code.js";
 import { KnowsDemo, Questions, RulesDemo, SetupDemo, WhatDemo, WhyDemo } from "./parts/explain.js";
 import { FitDemo } from "./parts/fit-demo.js";
@@ -56,7 +56,7 @@ export function Page() {
           <div className="hero-words">
             <h1>
               <span>
-                Your React <img src={toggle} alt="" /> components,
+                Your <img src={toggle} alt="" /> components,
               </span>{" "}
               <span>
                 live inside <img src={app} alt="" /> the chat.
@@ -150,41 +150,50 @@ export function Page() {
             <Questions />
           </section>
         </div>
+      </main>
 
-        <section id="start" className="close">
-          <img className="close-sky" src={alps} alt="" loading="lazy" />
+      {/* The page fades into the painting, and ends there. */}
+      <div className="end">
+        <div className="end-scene" aria-hidden="true">
+          <img src={dark ? twilight : alps} alt="" loading="lazy" />
+        </div>
+        <section id="start">
           <img className="object" src={traveller} alt="" />
           <h2>Make your first MCP App.</h2>
           <p>Free and open source. In beta.</p>
           <Install />
         </section>
-      </main>
-
-      <footer>
-        <ul>
-          {AUTHORS.map((author) => (
-            <li key={author.name}>
-              <a href={author.site}>{author.name}</a>
-              <span>
-                wrote <a href={author.href}>{author.post}</a>
+        <footer>
+          <div className="foot">
+            <div className="foot-brand">
+              <b>to-mcp-app</b>
+              <p>Your components, live inside the chat.</p>
+            </div>
+            {FOOTER.map(({ title, links }) => (
+              <div key={title}>
+                <h3>{title}</h3>
+                <ul>
+                  {links.map(({ name, href }) => (
+                    <li key={name}>
+                      <a href={href}>{name}</a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <p className="credits">
+            Paintings:{" "}
+            {PAINTINGS.map((painting, index) => (
+              <span key={painting.href}>
+                {index > 0 && "; "}
+                {painting.by}, <a href={painting.href}>{painting.title}</a>, {painting.year}
               </span>
-            </li>
-          ))}
-        </ul>
-        <p>
-          <a href={LINKS.npm}>npm</a> <a href={LINKS.github}>GitHub</a> <a href={LINKS.license}>MIT licence</a>
-        </p>
-        <p className="credits">
-          Paintings:{" "}
-          {PAINTINGS.map((painting, index) => (
-            <span key={painting.href}>
-              {index > 0 && "; "}
-              {painting.by}, <a href={painting.href}>{painting.title}</a>, {painting.year}
-            </span>
-          ))}
-          . The Cleveland Museum of Art, CC0. Concert photo: <a href={PHOTO.href}>{PHOTO.by}, Unsplash</a>.
-        </p>
-      </footer>
+            ))}
+            . The Cleveland Museum of Art, CC0. Concert photo: <a href={PHOTO.href}>{PHOTO.by}, Unsplash</a>.
+          </p>
+        </footer>
+      </div>
     </div>
   );
 }

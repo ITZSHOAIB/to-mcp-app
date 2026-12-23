@@ -136,9 +136,13 @@ pre {
   display: none;
 }
 .faq summary::after {
-  content: "+";
-  font-size: 1.3em;
-  line-height: 1;
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background:
+    linear-gradient(currentColor 0 0) center / 100% 1.5px no-repeat,
+    linear-gradient(currentColor 0 0) center / 1.5px 100% no-repeat;
   transition: rotate 0.4s var(--spring);
 }
 .faq details[open] summary::after {
