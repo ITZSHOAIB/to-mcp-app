@@ -5,6 +5,7 @@ import appSource from "../seats/seats.app.tsx?raw";
 import serverSource from "../seats/server.ts?raw";
 import viteSource from "../seats/vite.mcp.config.ts?raw";
 import { between } from "../source.js";
+import { Composer, ToolRow } from "./chat.js";
 import { Code } from "./code.js";
 import { type Permission, reaches } from "./rules.js";
 import { SeatCard } from "./seat-card.js";
@@ -40,6 +41,7 @@ export function WhatDemo() {
               {text}
             </p>
           ))}
+          <Composer />
         </div>
       </figure>
       <figure data-app>
@@ -48,6 +50,7 @@ export function WhatDemo() {
           <p data-who="you" data-said>
             Get me two seats for Friday
           </p>
+          <ToolRow />
           <SeatCard booked={booked} onBook={() => setBooked(true)} />
           <p className="hint" aria-live="polite">
             {booked ? (
@@ -61,6 +64,7 @@ export function WhatDemo() {
               "Go on, pick your seats and book."
             )}
           </p>
+          <Composer />
         </div>
       </figure>
     </div>
@@ -87,6 +91,7 @@ export function WhyDemo() {
     <div className="gaps" ref={ref}>
       <div className="gap-chat">
         <p data-who="you">Get me two seats for Friday</p>
+        <ToolRow />
         <div key={dead} className={dead ? "shake" : undefined}>
           <SeatCard
             empty={!has("data")}
@@ -102,6 +107,7 @@ export function WhyDemo() {
                 .map(({ name }) => name.toLowerCase())
                 .join(", ")}.`}
         </p>
+        <Composer />
       </div>
       <fieldset className="switches">
         <legend>What to-mcp-app brings along</legend>

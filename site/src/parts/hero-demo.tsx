@@ -4,6 +4,7 @@ import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, us
 import type { FromDemo, ToDemo } from "../demo/messages.js";
 import type { Booking } from "../seats/api.js";
 import { describe } from "../seats/seat-picker.js";
+import { Composer, Icon, Reactions, ToolRow } from "./chat.js";
 import { nextStep, type Place, placeOf, STEPS, type Start, startFor } from "./tour.js";
 import { isCalm, useSeen } from "./use-seen.js";
 
@@ -13,10 +14,12 @@ const BOOKED = "D5,D6";
 const NIGHTS: Record<string, string> = { thu: "Thursday", fri: "Friday", sat: "Saturday" };
 
 export function HeroDemo({ onPlace }: { onPlace: (place: Place) => void }) {
+  const tour = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const live = useRef<HTMLDivElement>(null);
   const iframe = useRef<HTMLIFrameElement>(null);
-  const seen = useSeen(stage, 0.3);
+  // Low, so the tour already plays when only its bar is in view.
+  const seen = useSeen(tour, 0.08);
   const [step, setStep] = useState(0);
   // Counts visits to a step, so a repeated one plays again.
   const [visit, setVisit] = useState(0);
@@ -127,7 +130,7 @@ export function HeroDemo({ onPlace }: { onPlace: (place: Place) => void }) {
   }, [place]);
 
   return (
-    <div className="tour" data-playing={(playing && seen.now) || undefined}>
+    <div className="tour" ref={tour} data-playing={(playing && seen.now) || undefined}>
       <div className="tour-bar">
         <ol className="tour-steps">
           {STEPS.map(({ label, time }, index) => (
@@ -167,7 +170,21 @@ export function HeroDemo({ onPlace }: { onPlace: (place: Place) => void }) {
               <span>Programme</span>
               <span>Visit</span>
             </div>
-            <div className="slot" data-slot="app" style={{ height }} />
+            <div className="app-main">
+              <p className="app-head">Choose your seats</p>
+              <div className="slot" data-slot="app" style={{ height }} />
+              <div className="app-facts" aria-hidden="true">
+                <span>
+                  <b>Doors</b> 18:15
+                </span>
+                <span>
+                  <b>Length</b> 90 minutes
+                </span>
+                <span>
+                  <b>Getting in</b> Step-free
+                </span>
+              </div>
+            </div>
           </div>
         </div>
         <div
@@ -175,12 +192,32 @@ export function HeroDemo({ onPlace }: { onPlace: (place: Place) => void }) {
           data-active={place === "chat" || undefined}
           data-new={(place === "chat" && !sent) || undefined}
         >
-          <div className="window-bar">A simulated chat</div>
+          <div className="chat-side" aria-hidden="true">
+            <span>
+              <Icon name="write" /> New chat
+            </span>
+            <span>
+              <Icon name="search" /> Search
+            </span>
+            <small>Recent</small>
+            <span data-on={sent || undefined}>{sent ? "Seats for Friday" : "Dinner for six"}</span>
+            <span>{sent ? "Dinner for six" : "Trip to Lisbon"}</span>
+            <span>{sent ? "Trip to Lisbon" : "Rename a spreadsheet"}</span>
+          </div>
           <div className="chat-body">
+            <div className="chat-top">
+              <b>{sent ? "Seats for Friday" : "New chat"}</b>
+              <span>Simulated chat</span>
+            </div>
+            <p className="chat-hello" aria-hidden="true">
+              What can I help you with?
+            </p>
             <p className="said" data-sent={sent || undefined}>
               {QUESTION}
             </p>
-            <div className="slot" data-slot="chat" style={{ height }} />
+            <ToolRow busy={!opened && step === 1} />
+            <div className="slot" data-slot="chat" data-busy={(sent && !showing) || undefined} style={{ height }} />
+            <Reactions />
             <div aria-live="polite" className="replies">
               {asked.map((booking, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: the same seats can be asked about twice.
@@ -190,14 +227,14 @@ export function HeroDemo({ onPlace }: { onPlace: (place: Place) => void }) {
                   </p>
                   <p>
                     You have {describe(booking.seats).replace(/^./, (letter) => letter.toLowerCase())} for{" "}
-                    {NIGHTS[booking.night]}, €{booking.total} in total. Doors open at 19:00.
+                    {NIGHTS[booking.night]}, €{booking.total} in total. The concert starts at 19:00.
                   </p>
                 </div>
               ))}
             </div>
-            <div className="composer" aria-hidden="true">
+            <Composer ready={typed > 0 && !sent}>
               {step === 1 && typed > 0 && !sent ? <b>{QUESTION.slice(0, typed)}</b> : "Ask anything"}
-            </div>
+            </Composer>
           </div>
         </div>
         <div ref={live} className="live" data-showing={showing || undefined}>

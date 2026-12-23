@@ -55,9 +55,11 @@ export function Page() {
           </div>
           <div className="hero-words">
             <h1>
-              Turn your React components <img src={toggle} alt="" />{" "}
               <span>
-                into MCP Apps. <img src={app} alt="" />
+                Your React <img src={toggle} alt="" /> components,
+              </span>{" "}
+              <span>
+                live inside <img src={app} alt="" /> the chat.
               </span>
             </h1>
             <p>{LEAD}</p>
@@ -66,7 +68,11 @@ export function Page() {
           <div className="demo">
             <HeroDemo onPlace={setPlace} />
           </div>
-          <div className="traveller" aria-hidden="true">
+          {/* One leaves on the left as the other arrives on the right, so nothing flies through the words. */}
+          <div className="traveller" data-at="app" aria-hidden="true">
+            <img src={traveller} alt="" />
+          </div>
+          <div className="traveller" data-at="chat" aria-hidden="true">
             <img src={traveller} alt="" />
           </div>
         </section>
@@ -81,14 +87,16 @@ export function Page() {
           <WhatDemo />
         </section>
 
-        <section id="why" className="wrap centred">
-          <img className="object" src={traveller} alt="" />
-          <h2>Your component can't just move in.</h2>
-          <p className="lead">
-            It relies on things your app gives it, and a chat has none of them. to-mcp-app brings them along.
-          </p>
-          <WhyDemo />
-        </section>
+        <div className="band">
+          <section id="why" className="wrap centred">
+            <img className="object" src={traveller} alt="" />
+            <h2>Your component can't just move in.</h2>
+            <p className="lead">
+              It relies on things your app gives it, and a chat has none of them. to-mcp-app brings them along.
+            </p>
+            <WhyDemo />
+          </section>
+        </div>
 
         <section id="setup" className="wrap">
           <h2>Three steps, and the component stays as it is.</h2>
@@ -98,19 +106,21 @@ export function Page() {
           </p>
         </section>
 
-        <section id="rules" className="wrap">
-          <div className="head-row">
-            <img className="object" src={signpost} alt="" />
-            <div>
-              <h2>You decide what it can do.</h2>
-              <p className="lead">
-                Everything your component asks for goes through your server first. If it isn't on your list, it stops
-                there. Flip a switch and see.
-              </p>
+        <div className="band">
+          <section id="rules" className="wrap">
+            <div className="head-row">
+              <img className="object" src={signpost} alt="" />
+              <div>
+                <h2>You decide what it can do.</h2>
+                <p className="lead">
+                  Everything your component asks for goes through your server first. If it isn't on your list, it stops
+                  there. Flip a switch and see.
+                </p>
+              </div>
             </div>
-          </div>
-          <RulesDemo />
-        </section>
+            <RulesDemo />
+          </section>
+        </div>
 
         <section id="privacy" className="dusk">
           <img className="dusk-sky" src={twilight} alt="" loading="lazy" />
@@ -134,10 +144,12 @@ export function Page() {
           <FitDemo />
         </section>
 
-        <section id="questions" className="wrap narrow">
-          <h2>Questions</h2>
-          <Questions />
-        </section>
+        <div className="band">
+          <section id="questions" className="wrap narrow">
+            <h2>Questions</h2>
+            <Questions />
+          </section>
+        </div>
 
         <section id="start" className="close">
           <img className="close-sky" src={alps} alt="" loading="lazy" />
