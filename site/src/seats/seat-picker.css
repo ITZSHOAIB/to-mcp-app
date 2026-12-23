@@ -1,0 +1,417 @@
+/* Colours come from the theme variables shadcn components use, so a chat's theme reaches them too. */
+.seats {
+  --front: #14616c;
+  --middle: #45a0ac;
+  --back: #a3d3d8;
+  --pick: #dc452b;
+  --stage: #26363d;
+  --gone: #eef0f1;
+  --gone-shade: #dde1e3;
+  container-type: inline-size;
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 18px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.dark .seats {
+  --front: #a5e6eb;
+  --middle: #46a3ae;
+  --back: #2b626b;
+  --pick: #f0593d;
+  --stage: #3b3b3e;
+  --gone: #2a2a2b;
+  --gone-shade: #363637;
+}
+.seats button {
+  cursor: pointer;
+}
+.seats :focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+.seats header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.seats h2 {
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.seats header p,
+.seats figcaption {
+  color: var(--muted-foreground);
+}
+.seats-hidden,
+.seats-nights legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.seats-nights {
+  display: flex;
+  background: var(--secondary);
+  border-radius: 11px;
+  padding: 3px;
+}
+.seats-nights input {
+  position: absolute;
+  opacity: 0;
+}
+.seats-nights label > span {
+  display: block;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.seats-nights input:checked + span {
+  background: var(--card);
+  box-shadow: 0 1px 3px #0003;
+}
+.seats-nights input:focus-visible + span {
+  outline: 2px solid var(--foreground);
+}
+.seats-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  gap: 24px;
+  margin-top: 12px;
+}
+.seats-stage {
+  width: 66%;
+  margin: 0 auto -2px;
+  padding: 8px 0 13px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 550;
+  color: #f1f5f6;
+  background: var(--stage);
+  /* The front edge follows the curve of the rows. */
+  border-radius: 8px 8px 50% 50% / 8px 8px 20px 20px;
+}
+.seats-map {
+  position: relative;
+}
+.seats-map button {
+  position: absolute;
+  width: 7%;
+  aspect-ratio: 1;
+  margin: -3.5%;
+  animation: seat-in 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  transition:
+    scale 0.35s cubic-bezier(0.3, 1.8, 0.5, 1),
+    opacity 0.25s;
+}
+.seats button svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.seats button rect {
+  fill: var(--fill);
+  transition: fill 0.2s;
+}
+/* The arms and back are the same cloth, in shade. */
+.seats button path {
+  fill: color-mix(in oklab, var(--fill) 72%, #06181d);
+  transition: fill 0.2s;
+}
+/* Fills the gap between seats, so a finger always lands on one. */
+.seats-map button::after {
+  content: "";
+  position: absolute;
+  inset: -6%;
+}
+@keyframes seat-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.5);
+  }
+}
+.seats [data-zone="front"] {
+  --fill: var(--front);
+}
+.seats [data-zone="middle"] {
+  --fill: var(--middle);
+}
+.seats [data-zone="back"] {
+  --fill: var(--back);
+}
+.seats-map [data-state="free"]:hover {
+  scale: 1.18;
+  z-index: 1;
+}
+.seats-map :is([data-state="taken"], [data-state="loading"]) {
+  --fill: var(--gone);
+  cursor: not-allowed;
+}
+.seats-map [data-state="taken"] path {
+  fill: var(--gone-shade);
+}
+.seats-map [data-state="loading"] {
+  cursor: progress;
+}
+.seats-map :is([data-state="picked"], [data-state="yours"]) {
+  --fill: var(--pick);
+  scale: 1.1;
+  z-index: 1;
+}
+.seats-map :is([data-state="picked"], [data-state="yours"])::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 16% 39% 46%;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+.seats-tip {
+  position: absolute;
+  z-index: 3;
+  translate: -50% calc(-100% - 20px);
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+  transition:
+    left 0.18s ease-out,
+    top 0.18s ease-out;
+}
+.seats-tip::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 4px);
+  bottom: -3px;
+  width: 8px;
+  height: 8px;
+  rotate: 45deg;
+  background: inherit;
+}
+.seats-map [data-quiet]:not([data-state="picked"], [data-state="yours"]) {
+  opacity: 0.16;
+}
+.seats-zones {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+.seats-zones button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+}
+.seats-zones button:hover,
+.seats-zones [aria-pressed="true"] {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+.seats .seats-zones svg {
+  width: 17px;
+}
+.seats-zones b {
+  font-weight: 600;
+  color: var(--foreground);
+}
+.seats aside {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.seats figure {
+  margin: 0;
+}
+.view {
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border-radius: 12px;
+  background: #1a100a;
+}
+.view img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* The conductor, in the middle of the stage. */
+  transform-origin: 54% 53%;
+  transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.seats figcaption {
+  margin-top: 7px;
+  font-size: 14px;
+}
+.seats-panel {
+  flex: 1;
+  display: grid;
+  min-height: 140px;
+}
+.seats-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.seats-choice ul {
+  display: flex;
+  gap: 6px;
+}
+.seats-choice li button {
+  background: var(--secondary);
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-weight: 600;
+  animation: seat-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.seats-choice li span {
+  color: var(--muted-foreground);
+}
+.seats-choice p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.seats-choice p b {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  animation: seat-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.seats-main {
+  min-height: 46px;
+  margin-top: auto;
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+  transition: scale 0.15s;
+}
+.seats-main:active {
+  scale: 0.97;
+}
+.seats-main:disabled {
+  opacity: 0.6;
+}
+.seats-party {
+  display: flex;
+  align-items: center;
+}
+.seats-party > span {
+  margin-right: auto;
+}
+.seats-party button {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--secondary);
+  font-size: 20px;
+}
+.seats-party button:disabled {
+  opacity: 0.4;
+}
+.seats-party output {
+  width: 40px;
+  text-align: center;
+  font-weight: 650;
+  font-size: 18px;
+}
+/* The ticket has a tear line between its two parts. */
+.seats-ticket {
+  display: flex;
+  flex-direction: column;
+  background: var(--pick);
+  color: #fff;
+  border-radius: 14px;
+  mask:
+    radial-gradient(circle 7px at 0 calc(100% - 46px), #0000 98%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 7px at 100% calc(100% - 46px), #0000 98%, #000) 100% 0 / 51% 100% no-repeat;
+  animation: ticket 0.7s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+@keyframes ticket {
+  from {
+    opacity: 0;
+    transform: translateY(-26px) rotate(-5deg);
+  }
+}
+.seats-ticket > div {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  padding: 10px 18px;
+  font-weight: 500;
+}
+.seats-ticket b {
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.seats-ticket button {
+  height: 46px;
+  border-top: 2px dashed #ffffff80;
+  margin-inline: 12px;
+  font-weight: 600;
+}
+.seats-ticket button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.seats-failed {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  min-height: 240px;
+}
+@container (max-width: 600px) {
+  .seats-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .seats-zones {
+    gap: 0;
+  }
+  .seats-zones button {
+    padding-inline: 6px;
+    gap: 5px;
+    font-size: 14px;
+  }
+  .view {
+    aspect-ratio: 16 / 7;
+  }
+  .seats h2 {
+    font-size: 19px;
+  }
+  .seats header p {
+    font-size: 14px;
+  }
+  .seats-nights label > span {
+    padding: 7px 9px;
+  }
+}
+@media (max-width: 420px) {
+  .seats {
+    padding: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seats *,
+  .seats *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

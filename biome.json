@@ -15,5 +15,13 @@
   "css": { "parser": { "tailwindDirectives": true } },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "linter": { "rules": { "recommended": true, "suspicious": { "noSkippedTests": "error" } } },
+  "overrides": [
+    {
+      "includes": ["site/**/*.css"],
+      "linter": {
+        "rules": { "style": { "noDescendingSpecificity": "off" }, "complexity": { "noImportantStyles": "off" } }
+      }
+    }
+  ],
   "assist": { "actions": { "source": { "organizeImports": "on" } } }
 }
