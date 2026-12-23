@@ -39,16 +39,16 @@ Record pass, fail (with what you saw) or n/a. File each failure as an issue and 
 
 | # | Claude web | Claude desktop | Claude Android | ChatGPT |
 |---|---|---|---|---|
-| 1 | | | | |
-| 2 | | | | |
-| 3 | | | | |
-| 4 | | | | |
-| 5 | | | | |
-| 6 | | | | |
-| 7 | | | | |
-| 8 | | | | |
-| 9 | | | | |
-| 10 | | | | |
-| 11 | | | | |
+| 1 | pass | pass | pass | pass |
+| 2 | pass | pass | pass | pass |
+| 3 | pass | pass | pass | pass |
+| 4 | pass | pass | pass | pass |
+| 5 | pass | pass | pass | pass |
+| 6 | pass | pass | pass | pass |
+| 7 | pass | pass | pass | pass |
+| 8 | pass | pass | pass | pass |
+| 9 | pass | pass | pass | pass |
+| 10 | pass: cancelled | pass: cancelled | pass: cancelled | pass: cancelled |
+| 11 | pass | pass | pass | pass |
 
-Run on: _date_, `to-mcp-app` at _commit_.
+Run on: 2026-12-23, `to-mcp-app` at e2e5d4a, with Items (#19). No failures, so no issues filed.
