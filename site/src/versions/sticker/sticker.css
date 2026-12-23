@@ -138,8 +138,7 @@
   margin: clamp(28px, 4vw, 56px) auto 0;
 }
 .sticker h1 {
-  font-size: clamp(42px, 6.3vw, 88px);
-  max-width: 11.8em;
+  font-size: clamp(42px, 4.6vw, 66px);
 }
 .sticker h1 span {
   display: block;
@@ -159,21 +158,21 @@
   position: absolute;
 }
 .sticker .hero-card {
-  width: 214px;
-  right: 6px;
-  top: -14px;
+  width: 172px;
+  right: 4px;
+  top: -34px;
   rotate: 9deg;
 }
 .sticker .hero-file {
-  width: 106px;
-  right: 190px;
-  top: 128px;
+  width: 80px;
+  right: 138px;
+  top: 84px;
   rotate: -12deg;
 }
 .sticker .hero-bubble {
-  width: 158px;
-  right: 8px;
-  top: 196px;
+  width: 124px;
+  right: 10px;
+  top: 124px;
   rotate: 5deg;
 }
 .install {
@@ -262,7 +261,7 @@
 .sticker .window {
   background: var(--panel);
   border-radius: 22px;
-  min-height: 470px;
+  min-height: 440px;
   display: flex;
   flex-direction: column;
 }
@@ -297,6 +296,7 @@
   color: var(--ink);
 }
 .sticker .app-body .slot {
+  align-self: center;
   margin: 34px 32px 34px 8px;
 }
 .chat-body {
@@ -626,7 +626,22 @@
   color: var(--ink);
 }
 
-/* Compatibility: each answer is a sticker */
+/* Compatibility: the whole field takes the colour of the answer */
+.sticker .answer-field {
+  background: var(--green);
+  color: var(--dark);
+  padding-block: clamp(72px, 8vw, 120px);
+  transition: background-color 0.45s;
+}
+.sticker .answer-field:has([data-verdict="setup"], [data-verdict="limited"]) {
+  background: var(--yellow);
+}
+.sticker .answer-field:has([data-verdict="direct"]) {
+  background: var(--blue);
+}
+.sticker .answer-field:has([data-verdict="no"]) {
+  background: #ff9b86;
+}
 .sticker .compat {
   margin-top: 44px;
 }
@@ -636,7 +651,8 @@
   gap: 14px 12px;
 }
 .sticker .choice-uses span {
-  background: var(--panel);
+  background: var(--dark);
+  color: var(--ink);
   border-radius: 15px;
   padding: 13px 20px;
   font-size: 20px;
@@ -646,7 +662,7 @@
   background: var(--raised);
 }
 .sticker .choice-uses input:checked + span {
-  background: var(--blue);
+  background: #fff;
   color: var(--dark);
   outline: 5px solid #fff;
   outline-offset: 0;
@@ -654,33 +670,17 @@
   animation: slap 0.45s var(--spring);
 }
 .sticker .choice-uses input:focus-visible + span {
-  box-shadow: 0 0 0 9px var(--pink);
+  box-shadow: 0 0 0 9px var(--dark);
 }
 .sticker .verdict {
   margin-top: 52px;
-  min-height: 210px;
-}
-.sticker .verdict-name {
-  color: var(--soft);
+  min-height: 170px;
 }
 .sticker .verdict-result {
   font-size: clamp(42px, 6.6vw, 92px);
   font-weight: 800;
   letter-spacing: -0.045em;
   line-height: 1.05;
-}
-.sticker [data-verdict="works"] .verdict-result {
-  color: var(--green);
-}
-.sticker [data-verdict="setup"] .verdict-result,
-.sticker [data-verdict="limited"] .verdict-result {
-  color: var(--yellow);
-}
-.sticker [data-verdict="direct"] .verdict-result {
-  color: var(--blue);
-}
-.sticker [data-verdict="no"] .verdict-result {
-  color: #ff9b86;
 }
 .sticker .verdict p:last-child {
   font-size: 21px;
@@ -711,7 +711,7 @@
   min-height: 3em;
 }
 .sticker .build .code {
-  height: 380px;
+  height: auto;
 }
 .sticker .view {
   background: var(--panel);
@@ -820,16 +820,13 @@ footer p a {
 }
 
 @media (max-width: 1240px) {
-  .sticker .hero-bubble {
+  .sticker .hero-bubble,
+  .sticker .hero-file {
     display: none;
   }
   .sticker .hero-card {
-    width: 168px;
-  }
-  .sticker .hero-file {
-    width: 80px;
-    right: 158px;
-    top: 98px;
+    width: 150px;
+    top: -26px;
   }
 }
 @media (max-width: 820px) {
@@ -874,9 +871,6 @@ footer p a {
     position: relative;
     inset: auto;
     width: 82px;
-  }
-  .sticker .hero-words .hero-bubble {
-    display: block;
   }
   .sticker .hero-words .hero-file {
     width: 66px;
@@ -924,7 +918,7 @@ footer p a {
   .sticker .side-flip .views {
     order: 2;
   }
-  .sticker .code {
+  .sticker .config .code {
     height: 330px;
     font-size: 13px;
   }

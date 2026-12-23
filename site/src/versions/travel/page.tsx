@@ -51,7 +51,9 @@ export function TravelPage() {
             </nav>
           </header>
           <div className="hero-words">
-            <h1>Your React components, running in Claude and ChatGPT.</h1>
+            <h1>
+              Your React components, <span>running in Claude and ChatGPT.</span>
+            </h1>
             <p>{LEAD}</p>
             <Install />
           </div>

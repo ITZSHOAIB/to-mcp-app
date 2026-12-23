@@ -88,11 +88,11 @@ export function StickerPage() {
           <ActionDemo />
         </section>
 
-        <section id="works" className="wrap">
-          <div className="head">
+        <section id="works" className="answer-field">
+          <div className="wrap">
             <h2>What does your component use?</h2>
+            <CompatDemo />
           </div>
-          <CompatDemo />
         </section>
 
         <section id="build" className="wrap side side-build">

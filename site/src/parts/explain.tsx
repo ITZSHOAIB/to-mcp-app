@@ -191,9 +191,7 @@ export function CompatDemo() {
         label={(c) => c.name}
       />
       <div className="verdict" data-verdict={picked.verdict} aria-live="polite">
-        <p key={picked.name} className="verdict-name fresh">
-          {picked.name}
-        </p>
+        <p className="sr-only">{picked.name}</p>
         <p key={VERDICTS[picked.verdict]} className="verdict-result fresh">
           {VERDICTS[picked.verdict]}
         </p>
