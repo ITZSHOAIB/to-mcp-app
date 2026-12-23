@@ -12,7 +12,16 @@
     "vite"
   ],
   "license": "MIT",
-  "author": "Sohab Sk",
+  "contributors": [
+    {
+      "name": "Sohab Sk",
+      "url": "https://sohab.dev"
+    },
+    {
+      "name": "Smith Gajjar",
+      "url": "https://www.smithgajjar.dev"
+    }
+  ],
   "homepage": "https://github.com/ITZSHOAIB/to-mcp-app#readme",
   "bugs": {
     "url": "https://github.com/ITZSHOAIB/to-mcp-app/issues"
