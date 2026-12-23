@@ -1713,6 +1713,27 @@ html:has(.page[data-dark]) {
 }
 
 @media (max-width: 980px) {
+  /* One label at a time: the current step's, over all four bars. */
+  .tour-steps {
+    position: relative;
+    padding-top: 26px;
+  }
+  .tour-steps button {
+    min-height: 26px;
+    padding: 12px 2px 8px;
+  }
+  .tour-steps button span {
+    position: absolute;
+    inset: 4px auto auto 6px;
+    font-size: 16px;
+    opacity: 0;
+  }
+  .tour-steps [aria-current] span {
+    opacity: 1;
+  }
+  .tour-toggle {
+    min-width: 88px;
+  }
   .chat-side {
     display: none;
   }
@@ -1795,27 +1816,6 @@ html:has(.page[data-dark]) {
   .page .demo {
     margin-top: 72px;
     width: calc(100% - 20px);
-  }
-  /* One label at a time: the current step's, over all four bars. */
-  .tour-steps {
-    position: relative;
-    padding-top: 26px;
-  }
-  .tour-steps button {
-    min-height: 26px;
-    padding: 12px 2px 8px;
-  }
-  .tour-steps button span {
-    position: absolute;
-    inset: 4px auto auto 6px;
-    font-size: 16px;
-    opacity: 0;
-  }
-  .tour-steps [aria-current] span {
-    opacity: 1;
-  }
-  .tour-toggle {
-    min-width: 88px;
   }
   .rules code {
     font-size: 12px;
