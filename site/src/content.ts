@@ -12,7 +12,7 @@ export const LINKS = {
 
 export const INSTALL = "npm install to-mcp-app";
 export const LEAD =
-  "An MCP App is a working screen that opens inside a chat, like Claude or ChatGPT.\nMake one from a React component you already have.";
+  "An MCP App is a working screen that opens inside a chat, like Claude or ChatGPT.\nIt uses the React component you already have, unchanged.";
 
 /** What a component is missing inside a chat, and what to-mcp-app does about it. */
 export const GAPS = [

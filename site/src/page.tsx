@@ -1,18 +1,17 @@
 import { useRef, useState } from "react";
 import alps from "./assets/alps.webp";
-import app from "./assets/app.webp";
 // The 3D object that travels between the two places. To bring the suitcase back, swap these two lines,
 // and the two "traveller" blocks in page.css.
 import traveller from "./assets/balloon.webp";
 // import traveller from "./assets/suitcase.webp";
 import key from "./assets/key.webp";
 import signpost from "./assets/signpost.webp";
-import toggle from "./assets/toggle.webp";
 import twilight from "./assets/twilight.webp";
 import { FOOTER, LEAD, LINKS, PAINTINGS, PHOTO } from "./content.js";
 import { Install } from "./parts/code.js";
 import { KnowsDemo, Questions, RulesDemo, SetupDemo, WhatDemo, WhyDemo } from "./parts/explain.js";
 import { FitDemo } from "./parts/fit-demo.js";
+import { Headline } from "./parts/headline.js";
 import { HeroDemo } from "./parts/hero-demo.js";
 import type { Place } from "./parts/tour.js";
 import { useSeen } from "./parts/use-seen.js";
@@ -54,14 +53,7 @@ export function Page() {
             <img src={twilight} alt="" />
           </div>
           <div className="hero-words">
-            <h1>
-              <span>
-                Your <img src={toggle} alt="" /> components,
-              </span>{" "}
-              <span>
-                live inside <img src={app} alt="" /> the chat.
-              </span>
-            </h1>
+            <Headline place={place} />
             <p>{LEAD}</p>
             <Install />
           </div>

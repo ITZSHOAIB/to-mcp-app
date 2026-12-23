@@ -19,7 +19,7 @@ export function HeroDemo({ onPlace }: { onPlace: (place: Place) => void }) {
   const live = useRef<HTMLDivElement>(null);
   const iframe = useRef<HTMLIFrameElement>(null);
   // Low, so the tour already plays when only its bar is in view.
-  const seen = useSeen(tour, 0.08);
+  const seen = useSeen(tour, 0.04);
   const [step, setStep] = useState(0);
   // Counts visits to a step, so a repeated one plays again.
   const [visit, setVisit] = useState(0);
