@@ -1,0 +1,10 @@
+@import "../../../examples/shadcn/src/index.css";
+@source "../../../examples/shadcn/src";
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+}

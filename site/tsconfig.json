@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "types": ["node", "vite/client"],
+    "paths": { "@/*": ["../examples/shadcn/src/*"] }
+  },
+  "include": ["src", "*.ts"]
+}

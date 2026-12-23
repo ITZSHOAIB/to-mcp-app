@@ -1,0 +1,951 @@
+[data-version="sticker"] {
+  background: #19181a;
+}
+.sticker {
+  --bg: #19181a;
+  --panel: #232225;
+  --raised: #2e2c30;
+  --ink: #f4f1f3;
+  --soft: #b4aeb3;
+  --line: #413e43;
+  --pink: #ff9ec7;
+  --yellow: #ffd24a;
+  --blue: #7cb8ff;
+  --green: #8fdc9a;
+  --dark: #1a1719;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    500 18px / 1.5 Figtree,
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+}
+.sticker :focus-visible,
+.sticker input:focus-visible + span {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+.sticker .wrap {
+  width: min(1200px, 100% - 48px);
+  margin-inline: auto;
+}
+.sticker h1,
+.sticker h2 {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+.sticker h2 {
+  font-size: clamp(36px, 4.6vw, 62px);
+}
+.sticker section.wrap {
+  padding-block: clamp(72px, 9vw, 136px);
+}
+.sticker .head p {
+  color: var(--soft);
+  font-size: 20px;
+  max-width: 34ch;
+  margin-top: 18px;
+}
+.sticker .head a {
+  display: inline-block;
+  margin-top: 20px;
+  text-underline-offset: 5px;
+}
+
+/* Stickers */
+.stk {
+  position: relative;
+  z-index: 4;
+  cursor: grab;
+}
+.stk svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 3px 2px #0007);
+  opacity: 0;
+  transition:
+    scale 0.5s var(--spring),
+    rotate 0.5s var(--spring);
+}
+.stk[data-on] svg {
+  opacity: 1;
+  animation: slap 0.55s var(--spring);
+}
+.stk:hover svg {
+  rotate: 6deg;
+  scale: 1.06;
+}
+.stk[data-held] {
+  cursor: grabbing;
+  z-index: 9;
+}
+.stk[data-held] svg {
+  rotate: -4deg;
+  scale: 1.16;
+  filter: drop-shadow(0 20px 14px #0006);
+}
+@keyframes slap {
+  from {
+    opacity: 0;
+    transform: scale(1.55) rotate(16deg);
+  }
+}
+.stk .die * {
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 20px;
+}
+.sticker .head .stk {
+  width: 104px;
+  margin-bottom: 30px;
+  rotate: -7deg;
+}
+
+/* Navigation */
+.sticker .nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: min(1200px, 100% - 48px);
+  margin-inline: auto;
+  padding-block: 22px;
+}
+.sticker .brand {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+.sticker .nav nav {
+  display: flex;
+  gap: 30px;
+  font-size: 16px;
+}
+.sticker .nav nav a {
+  text-decoration: none;
+  padding-block: 10px;
+}
+.sticker .nav nav a:hover {
+  color: var(--pink);
+}
+
+/* Hero */
+.sticker .hero-words {
+  position: relative;
+  width: min(1200px, 100% - 48px);
+  margin: clamp(28px, 4vw, 56px) auto 0;
+}
+.sticker h1 {
+  font-size: clamp(42px, 6.3vw, 88px);
+  max-width: 11.8em;
+}
+.sticker h1 span {
+  display: block;
+}
+.sticker .hero-start {
+  display: flex;
+  align-items: center;
+  gap: 48px;
+  margin-top: 34px;
+}
+.sticker .hero-start p {
+  color: var(--soft);
+  font-size: 20px;
+  max-width: 42ch;
+}
+.sticker .hero-words .stk {
+  position: absolute;
+}
+.sticker .hero-card {
+  width: 214px;
+  right: 6px;
+  top: -14px;
+  rotate: 9deg;
+}
+.sticker .hero-file {
+  width: 106px;
+  right: 190px;
+  top: 128px;
+  rotate: -12deg;
+}
+.sticker .hero-bubble {
+  width: 158px;
+  right: 8px;
+  top: 196px;
+  rotate: 5deg;
+}
+.install {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.install code {
+  white-space: nowrap;
+}
+.sticker .install {
+  background: var(--ink);
+  color: var(--dark);
+  border-radius: 16px;
+  padding: 7px 7px 7px 20px;
+  font-size: 17px;
+  flex: none;
+}
+.sticker .install button {
+  background: var(--pink);
+  border-radius: 11px;
+  font-weight: 700;
+  padding: 11px 18px;
+  min-width: 88px;
+}
+.sticker .install button:hover {
+  background: #ffb5d4;
+}
+
+/* Live demo */
+.sticker .demo {
+  width: min(1200px, 100% - 48px);
+  margin: 72px auto 0;
+}
+.sticker .demo-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 22px;
+}
+.stage-controls,
+.places {
+  display: flex;
+  align-items: center;
+}
+.stage-controls {
+  gap: 8px;
+}
+.sticker .places {
+  background: var(--raised);
+  border-radius: 14px;
+  padding: 4px;
+}
+.places span,
+.choice span {
+  display: block;
+  cursor: pointer;
+}
+.sticker .places span {
+  padding: 9px 18px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 16px;
+}
+.sticker .places::before {
+  background: var(--pink);
+}
+.sticker .places input:checked + span {
+  color: var(--dark);
+}
+.quiet {
+  padding: 11px 12px;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.stage {
+  position: relative;
+}
+.sticker .stage {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 28px;
+}
+.sticker .window {
+  background: var(--panel);
+  border-radius: 22px;
+  min-height: 470px;
+  display: flex;
+  flex-direction: column;
+}
+.window-bar {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding-inline: 20px;
+  font-size: 14px;
+}
+.sticker .window-bar {
+  color: var(--soft);
+  border-bottom: 1px solid var(--line);
+}
+.app-body {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  flex: 1;
+}
+.app-nav {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 26px 20px;
+  font-size: 15px;
+}
+.sticker .app-nav {
+  color: var(--soft);
+}
+.sticker .app-nav b,
+.sticker .app-nav [data-on] {
+  color: var(--ink);
+}
+.sticker .app-body .slot {
+  margin: 34px 32px 34px 8px;
+}
+.chat-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 24px;
+  padding: 24px;
+}
+.said {
+  align-self: end;
+  width: fit-content;
+  margin-left: auto;
+  max-width: 84%;
+}
+.sticker .said {
+  background: var(--raised);
+  border-radius: 18px 18px 5px 18px;
+  padding: 10px 16px;
+  font-size: 16px;
+}
+.sticker .chat-body .slot {
+  margin-inline: 14px;
+}
+.replies,
+.replies div {
+  display: grid;
+  gap: 14px;
+}
+.answer {
+  font-size: 16px;
+}
+.composer {
+  margin-top: auto;
+}
+.sticker .composer {
+  border: 1px solid var(--line);
+  color: var(--soft);
+  border-radius: 14px;
+  padding: 12px 16px;
+  font-size: 15px;
+}
+/* The gap the peeled sticker leaves behind. */
+.sticker .slot {
+  border-radius: 18px;
+  outline: 2px dashed #6a656b;
+  outline-offset: 6px;
+}
+.sticker .live-card {
+  background: #fff;
+  border-radius: 26px;
+  margin: -9px;
+  padding: 9px;
+  box-shadow: 0 5px 0 #0006;
+  rotate: -1.4deg;
+  transform-origin: 80% 10%;
+}
+.sticker .live[data-place="chat"] .live-card {
+  rotate: 1.2deg;
+}
+.sticker .live[data-moving] .live-card {
+  animation: peel 0.7s cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+@keyframes peel {
+  0% {
+    transform: none;
+  }
+  35% {
+    transform: perspective(900px) rotateX(14deg) rotateY(-16deg) rotate(5deg) scale(1.07);
+    box-shadow: 0 40px 34px #0007;
+  }
+  100% {
+    transform: none;
+  }
+}
+.sticker .note {
+  color: var(--soft);
+  font-size: 15px;
+  margin-top: 18px;
+}
+
+/* Config */
+.sticker .config {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 56px;
+  margin-top: 52px;
+  align-items: start;
+}
+.sticker .choice-part {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sticker .choice-part span {
+  background: var(--panel);
+  border-radius: 13px;
+  padding: 13px 16px;
+  font-weight: 600;
+  font-size: 17px;
+}
+.sticker .choice-part label:hover span {
+  background: var(--raised);
+}
+.sticker .choice-part input:checked + span {
+  background: var(--yellow);
+  color: var(--dark);
+}
+.sticker .pair {
+  display: grid;
+  gap: 22px;
+  margin-top: 32px;
+  min-height: 190px;
+  align-content: start;
+}
+.sticker .pair dt {
+  color: var(--soft);
+  font-size: 15px;
+}
+.sticker .pair dd {
+  font-size: 20px;
+  line-height: 1.4;
+}
+.sticker .file {
+  background: var(--panel);
+  border-radius: 20px;
+  overflow: hidden;
+  min-width: 0;
+}
+.sticker .file-name {
+  padding: 15px 22px;
+  color: var(--soft);
+  font-size: 15px;
+  border-bottom: 1px solid var(--line);
+}
+.sticker .code {
+  font-size: 14px;
+  line-height: 1.75;
+  padding: 18px 0;
+  height: 470px;
+}
+.code code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+}
+.sticker .line {
+  padding-inline: 22px;
+}
+.sticker .t-comment {
+  color: #a39ca2;
+}
+.sticker .t-string {
+  color: var(--green);
+}
+.sticker .t-word {
+  color: var(--pink);
+}
+.sticker .line[data-lit] {
+  background: #4a4021;
+  box-shadow: inset 4px 0 var(--yellow);
+}
+
+/* Bridge, on a flat colour field */
+.sticker .field {
+  background: var(--pink);
+  color: var(--dark);
+  padding-block: clamp(72px, 8vw, 120px);
+}
+.sticker .field .wrap {
+  position: relative;
+}
+.sticker .field h2 {
+  max-width: 15em;
+  font-size: clamp(36px, 5.4vw, 76px);
+}
+.sticker .field .head p {
+  color: var(--dark);
+}
+.sticker .field :focus-visible,
+.sticker .field input:focus-visible + span {
+  outline-color: var(--dark);
+}
+.sticker .bridge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 64px;
+  margin-top: 56px;
+}
+.sticker .track {
+  display: none;
+}
+.sticker .choice-request {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.sticker .choice-request span {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 16px;
+  padding: 13px 18px;
+  border-radius: 13px;
+  overflow-wrap: anywhere;
+}
+.sticker .choice-request label:hover span {
+  background: #ffb5d4;
+}
+.sticker .choice-request input:checked + span {
+  background: var(--dark);
+  color: #fff;
+}
+.sticker .gate-result {
+  font-size: clamp(56px, 8vw, 116px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+}
+.sticker .bridge .gate-result {
+  transform-origin: 0 60%;
+  animation: stamp 0.5s var(--spring);
+}
+.sticker .bridge[data-allowed="false"] .gate-result {
+  animation: refuse 0.45s;
+}
+@keyframes stamp {
+  from {
+    transform: scale(0.8) rotate(-5deg);
+  }
+}
+@keyframes refuse {
+  20% {
+    transform: translateX(-14px);
+  }
+  45% {
+    transform: translateX(10px);
+  }
+  70% {
+    transform: translateX(-5px);
+  }
+}
+.sticker .gate-result + p {
+  font-size: 21px;
+  margin-block: 16px 26px;
+}
+.routes {
+  display: grid;
+  gap: 4px;
+}
+.routes li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 15px;
+}
+.sticker .routes li {
+  padding: 6px 12px;
+  margin-left: -12px;
+  border-radius: 9px;
+}
+.sticker .routes li[data-hit] {
+  background: #fff;
+}
+.sticker .field-plug {
+  position: absolute;
+  width: 170px;
+  right: 0;
+  bottom: calc(100% - 40px);
+  rotate: 10deg;
+}
+
+/* Two-column sections */
+.sticker .side {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 72px;
+  align-items: center;
+}
+.sticker .side-build,
+.sticker #questions {
+  align-items: start;
+}
+.sticker .side-flip {
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+}
+.sticker .action-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  background: #fff;
+  color: var(--dark);
+  border-radius: 20px;
+  padding: 20px 20px 20px 24px;
+  rotate: -1.4deg;
+}
+.action-card p span {
+  display: block;
+  font-size: 15px;
+}
+.sticker .action-card button {
+  background: var(--dark);
+  color: #fff;
+  font-weight: 700;
+  font-size: 16px;
+  padding: 13px 18px;
+  border-radius: 12px;
+}
+.sticker .action-card button:hover {
+  background: #3a3438;
+}
+.sticker .action ol {
+  margin-top: 34px;
+  display: grid;
+  gap: 26px;
+}
+.sticker .action li span {
+  color: var(--soft);
+  font-size: 16px;
+}
+.sticker .action li p {
+  font-size: 21px;
+  line-height: 1.4;
+  color: #9a9399;
+  min-height: 2.8em;
+}
+.sticker .action[data-sent] li p {
+  color: var(--ink);
+}
+
+/* Compatibility: each answer is a sticker */
+.sticker .compat {
+  margin-top: 44px;
+}
+.sticker .choice-uses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 12px;
+}
+.sticker .choice-uses span {
+  background: var(--panel);
+  border-radius: 15px;
+  padding: 13px 20px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.sticker .choice-uses label:hover span {
+  background: var(--raised);
+}
+.sticker .choice-uses input:checked + span {
+  background: var(--blue);
+  color: var(--dark);
+  outline: 5px solid #fff;
+  outline-offset: 0;
+  rotate: -2deg;
+  animation: slap 0.45s var(--spring);
+}
+.sticker .choice-uses input:focus-visible + span {
+  box-shadow: 0 0 0 9px var(--pink);
+}
+.sticker .verdict {
+  margin-top: 52px;
+  min-height: 210px;
+}
+.sticker .verdict-name {
+  color: var(--soft);
+}
+.sticker .verdict-result {
+  font-size: clamp(42px, 6.6vw, 92px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+.sticker [data-verdict="works"] .verdict-result {
+  color: var(--green);
+}
+.sticker [data-verdict="setup"] .verdict-result,
+.sticker [data-verdict="limited"] .verdict-result {
+  color: var(--yellow);
+}
+.sticker [data-verdict="direct"] .verdict-result {
+  color: var(--blue);
+}
+.sticker [data-verdict="no"] .verdict-result {
+  color: #ff9b86;
+}
+.sticker .verdict p:last-child {
+  font-size: 21px;
+  margin-top: 12px;
+}
+
+/* Build, security */
+.sticker .choice-step,
+.sticker .choice-view {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sticker .choice-step span,
+.sticker .choice-view span {
+  padding: 11px 18px;
+  border-radius: 12px;
+  font-weight: 700;
+  background: var(--panel);
+}
+.sticker .choice-step input:checked + span,
+.sticker .choice-view input:checked + span {
+  background: var(--green);
+  color: var(--dark);
+}
+.sticker .build-note {
+  margin-block: 20px;
+  min-height: 3em;
+}
+.sticker .build .code {
+  height: 380px;
+}
+.sticker .view {
+  background: var(--panel);
+  border-radius: 20px;
+  padding: 30px;
+  margin-top: 16px;
+  min-height: 330px;
+}
+.sticker .view-label {
+  color: var(--soft);
+  font-size: 16px;
+}
+.sticker .view-sees {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 20px;
+  line-height: 1.5;
+  margin-block: 8px 28px;
+  min-height: 4.5em;
+  overflow-wrap: anywhere;
+}
+.sticker .view li {
+  text-decoration: line-through;
+  text-decoration-color: var(--pink);
+  text-decoration-thickness: 2px;
+  font-size: 19px;
+  margin-top: 6px;
+}
+
+/* Questions, close, footer */
+.faq summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary::after {
+  content: "+";
+  font-weight: 500;
+}
+.faq details[open] summary::after {
+  content: "–";
+}
+.sticker .faq summary {
+  font-size: 21px;
+  font-weight: 700;
+  padding-block: 18px;
+}
+.sticker .faq details p {
+  color: var(--soft);
+  padding-bottom: 22px;
+  max-width: 56ch;
+}
+.sticker .close {
+  background: var(--yellow);
+  color: var(--dark);
+  padding: 92px 24px 100px;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 30px;
+}
+.sticker .close .stk {
+  width: 190px;
+  rotate: -8deg;
+}
+.sticker .close h2 {
+  font-size: clamp(42px, 6.6vw, 92px);
+  max-width: 10em;
+}
+.sticker .close .install {
+  background: var(--dark);
+  color: #fff;
+}
+.sticker .close .install button {
+  color: var(--dark);
+}
+.sticker footer {
+  width: min(1200px, 100% - 48px);
+  margin-inline: auto;
+  padding: 48px 0 120px;
+  display: flex;
+  gap: 40px;
+  align-items: start;
+  font-size: 16px;
+}
+.sticker footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 48px;
+  flex: 1;
+}
+footer li > a {
+  display: block;
+  font-weight: 700;
+}
+.sticker footer li span,
+.sticker footer > p:first-child {
+  color: var(--soft);
+}
+footer p a {
+  margin-right: 16px;
+}
+
+@media (max-width: 1240px) {
+  .sticker .hero-bubble {
+    display: none;
+  }
+  .sticker .hero-card {
+    width: 168px;
+  }
+  .sticker .hero-file {
+    width: 80px;
+    right: 158px;
+    top: 98px;
+  }
+}
+@media (max-width: 820px) {
+  .sticker .nav nav a:not(:last-child) {
+    display: none;
+  }
+  .sticker .wrap,
+  .sticker .nav,
+  .sticker .hero-words,
+  .sticker .demo,
+  .sticker footer {
+    width: calc(100% - 36px);
+  }
+  .sticker .hero-start,
+  .sticker .demo-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 22px;
+  }
+  .sticker .hero-start {
+    margin-top: 22px;
+  }
+  .sticker .install {
+    justify-content: space-between;
+    font-size: min(16px, 4vw);
+    gap: 10px;
+    padding-left: 16px;
+  }
+  .sticker .hero-words {
+    display: flex;
+    flex-direction: column;
+  }
+  .hero-stickers {
+    order: -1;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 26px;
+  }
+  .sticker .hero-words .stk {
+    display: block;
+    position: relative;
+    inset: auto;
+    width: 82px;
+  }
+  .sticker .hero-words .hero-bubble {
+    display: block;
+  }
+  .sticker .hero-words .hero-file {
+    width: 66px;
+  }
+  .sticker .demo {
+    margin-top: 44px;
+  }
+  .stage-controls {
+    justify-content: space-between;
+  }
+  .sticker .stage {
+    display: block;
+  }
+  .sticker .window:not([data-active]) {
+    display: none;
+  }
+  .sticker .window {
+    min-height: 420px;
+  }
+  .app-body {
+    display: block;
+  }
+  .app-nav {
+    grid-auto-flow: column;
+    justify-content: start;
+    padding: 18px 20px 0;
+    font-size: 14px;
+  }
+  .sticker .app-body .slot {
+    margin: 30px 22px;
+  }
+  .sticker .chat-body {
+    padding: 20px;
+  }
+  .sticker .chat-body .slot {
+    margin-inline: 4px;
+  }
+  .sticker .config,
+  .sticker .bridge,
+  .sticker .side,
+  .sticker .side-flip {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+  .sticker .side-flip .views {
+    order: 2;
+  }
+  .sticker .code {
+    height: 330px;
+    font-size: 13px;
+  }
+  .sticker .choice-request span {
+    font-size: 14px;
+    padding-inline: 12px;
+  }
+  .sticker .choice-uses span {
+    font-size: 17px;
+    padding: 12px 15px;
+  }
+  .sticker .field-plug {
+    width: 112px;
+    bottom: calc(100% + 26px);
+  }
+  .sticker .action-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sticker footer {
+    flex-direction: column;
+    gap: 24px;
+  }
+}

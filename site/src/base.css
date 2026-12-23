@@ -1,0 +1,220 @@
+/* Both fonts from Fontsource. Licences: OFL.txt beside each file. */
+@font-face {
+  font-family: "Figtree";
+  font-weight: 300 900;
+  font-display: swap;
+  src: url("./assets/fonts/figtree/latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Sans";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./assets/fonts/instrument-sans/latin.woff2") format("woff2");
+}
+
+:root {
+  --spring: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141,
+    0.281 6.7%,
+    0.723 12.9%,
+    0.938 16.7%,
+    1.017,
+    1.077,
+    1.121,
+    1.149 24.3%,
+    1.159,
+    1.163,
+    1.161,
+    1.154 29.9%,
+    1.129 32.8%,
+    1.051 39.6%,
+    1.017 43.1%,
+    0.991,
+    0.977 51%,
+    0.974 53.8%,
+    0.975 57.1%,
+    0.997 69.8%,
+    1.003 76.9%,
+    1.004 83.8%,
+    1
+  );
+  --glide: cubic-bezier(0.3, 0.9, 0.25, 1);
+  interpolate-size: allow-keywords;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 88px;
+  -webkit-text-size-adjust: 100%;
+}
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+pre,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+}
+a {
+  color: inherit;
+}
+h1,
+h2 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+code,
+pre {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.live {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+}
+.live[data-moving] {
+  transition:
+    translate 0.7s cubic-bezier(0.3, 0.9, 0.25, 1),
+    width 0.7s cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+.code {
+  position: relative;
+  overflow: auto;
+}
+/* Touch feedback shared by both versions. */
+button,
+.places span,
+.choice span {
+  transition:
+    scale 0.35s var(--spring),
+    background-color 0.18s,
+    color 0.18s;
+}
+button:active,
+.choice label:active span {
+  scale: 0.95;
+}
+.copy-icon {
+  display: inline-grid;
+  vertical-align: -3px;
+  margin-right: 7px;
+}
+.copy-icon > * {
+  grid-area: 1 / 1;
+  transition:
+    scale 0.4s var(--spring),
+    opacity 0.15s;
+}
+.copy-icon > :last-child,
+[data-state="copied"] .copy-icon > :first-child {
+  opacity: 0;
+  scale: 0.4;
+}
+[data-state="copied"] .copy-icon > :last-child {
+  opacity: 1;
+  scale: 1;
+}
+/* An answer that has just changed. */
+.fresh {
+  animation: fresh 0.4s var(--glide);
+}
+@keyframes fresh {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.places {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.places::before {
+  content: "";
+  position: absolute;
+  inset: 4px 50% 4px 4px;
+  border-radius: 10px;
+  transition: translate 0.55s var(--spring);
+}
+.places:has(label:last-of-type input:checked)::before {
+  translate: 100% 0;
+}
+.places label {
+  position: relative;
+  text-align: center;
+}
+.faq details::details-content {
+  height: 0;
+  overflow: clip;
+  transition:
+    height 0.35s var(--glide),
+    content-visibility 0.35s allow-discrete;
+}
+.faq details[open]::details-content {
+  height: auto;
+}
+.line {
+  transition: background-color 0.25s;
+  display: block;
+  white-space: pre;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
