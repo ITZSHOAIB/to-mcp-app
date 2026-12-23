@@ -1,10 +1,4 @@
-/* Both fonts from Fontsource. Licences: OFL.txt beside each file. */
-@font-face {
-  font-family: "Figtree";
-  font-weight: 300 900;
-  font-display: swap;
-  src: url("./assets/fonts/figtree/latin.woff2") format("woff2");
-}
+/* From Fontsource. Licence: OFL.txt beside the file. */
 @font-face {
   font-family: "Instrument Sans";
   font-weight: 400 700;
@@ -115,24 +109,44 @@ pre {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.live {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 3;
-}
-.live[data-moving] {
-  transition:
-    translate 0.7s cubic-bezier(0.3, 0.9, 0.25, 1),
-    width 0.7s cubic-bezier(0.3, 0.9, 0.25, 1);
-}
 .code {
   position: relative;
   overflow: auto;
 }
-/* Touch feedback shared by both versions. */
+.install {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.install code {
+  white-space: nowrap;
+}
+.choice span {
+  display: block;
+  cursor: pointer;
+}
+.faq summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  cursor: pointer;
+  list-style: none;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary::after {
+  content: "+";
+  font-size: 1.3em;
+  line-height: 1;
+  transition: rotate 0.4s var(--spring);
+}
+.faq details[open] summary::after {
+  rotate: 45deg;
+}
+/* Touch feedback */
 button,
-.places span,
 .choice span {
   transition:
     scale 0.35s var(--spring),
@@ -173,25 +187,6 @@ button:active,
     transform: translateY(10px);
   }
 }
-.places {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-.places::before {
-  content: "";
-  position: absolute;
-  inset: 4px 50% 4px 4px;
-  border-radius: 10px;
-  transition: translate 0.55s var(--spring);
-}
-.places:has(label:last-of-type input:checked)::before {
-  translate: 100% 0;
-}
-.places label {
-  position: relative;
-  text-align: center;
-}
 .faq details::details-content {
   height: 0;
   overflow: clip;
@@ -203,7 +198,6 @@ button:active,
   height: auto;
 }
 .line {
-  transition: background-color 0.25s;
   display: block;
   white-space: pre;
 }

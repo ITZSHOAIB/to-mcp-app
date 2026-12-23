@@ -1,5 +1,5 @@
-// The page's facts and words, shared by both versions. Facts come from the README.
-import type { BridgeRoute } from "../../src/bridge/bridge.contract.js";
+// The page's facts and words. Facts come from the README.
+import type { Permission } from "./parts/rules.js";
 
 export const LINKS = {
   github: "https://github.com/ITZSHOAIB/to-mcp-app",
@@ -12,82 +12,88 @@ export const LINKS = {
 
 export const INSTALL = "npm install to-mcp-app";
 export const LEAD =
-  "Keep the component you have. Add one config file and a build step, and it opens right in the chat.";
+  "An MCP App is a working screen that opens inside a chat, like Claude or ChatGPT. Make one from a React component you already have.";
 
-export type ConfigPart = { id: string; label: string; start: string; before: string; after: string };
-export const CONFIG_PARTS: ConfigPart[] = [
+/** What a component is missing inside a chat, and what to-mcp-app does about it. */
+export const GAPS = [
   {
-    id: "component",
-    label: "Your component",
-    start: "import { type Order, OrdersPage }",
-    before: "OrdersPage is an ordinary page of your app. It knows nothing about MCP.",
-    after: "The same file is bundled and runs in the chat.",
+    id: "data",
+    name: "Its data",
+    without: "The chat blocks calls to your API, so the screen stays empty.",
+    with: "Its calls travel through your server and come back with the orders.",
   },
   {
-    id: "description",
-    label: "When to open it",
-    start: "  description:",
-    before: "People find the page through your navigation.",
-    after: "The model reads this line and opens the view when someone asks for their orders.",
+    id: "buttons",
+    name: "Its buttons",
+    without: "A click has nowhere to go. Your app isn't there to handle it.",
+    with: "A click reaches your API, or starts a message in the chat.",
   },
   {
-    id: "props",
-    label: "Props",
-    start: "  props:",
-    before: "Your route passes the title in.",
-    after: "Your server sends data, and this turns it into the same props.",
+    id: "look",
+    name: "Its look",
+    without: "It ignores the chat's dark theme and stands out.",
+    with: "It follows the chat's light or dark theme and colours.",
   },
-  {
-    id: "wrapper",
-    label: "Providers",
-    start: "  wrapper:",
-    before: "The router, query client and currency come from your app's root.",
-    after: "You declare them once here, because the chat has no app root.",
-  },
-  {
-    id: "actions",
-    label: "Callbacks",
-    start: "  actions: {",
-    before: "onAsk is a callback prop your app handles.",
-    after: "Calling it tells the model what is on screen, then posts a message.",
-  },
-  {
-    id: "network",
-    label: "Network calls",
-    start: "  network: {",
-    before: "The component calls fetch on /api/orders.",
-    after: "The same calls go through your MCP server, and only these routes are allowed.",
-  },
-];
+] as const;
 
-/** The part of the example's server the page shows: first and last line. */
-export const BUILD_SERVER: [string, string] = ["export function createServer", "}"];
+/** The parts of the example's source the page shows: first and last line. */
+export const CONFIG_START = "export default toMcpApp";
+export const BUILD_START = "export default defineConfig";
+export const SERVER_START = "export function createServer";
 
-export const ROUTES: BridgeRoute[] = [
-  { route: "GET /api/orders" },
-  { route: "GET /api/orders/:id" },
-  { route: "POST /api/orders/:id/refund", write: true },
-];
-
-export type SampleRequest = {
-  method: string;
-  path: string;
-  query?: [string, string][];
-  allowed: boolean;
-  why: string;
-};
-export const REQUESTS: SampleRequest[] = [
-  { method: "GET", path: "/api/orders/A-100", allowed: true, why: "It matches a route you listed." },
-  { method: "POST", path: "/api/orders/A-100/refund", allowed: true, why: "This route has write: true." },
-  { method: "DELETE", path: "/api/orders/A-100", allowed: false, why: "No route allows DELETE here." },
-  { method: "GET", path: "/api/customers", allowed: false, why: "You never listed this path." },
-  { method: "GET", path: "/api/orders/..%2Fadmin", allowed: false, why: "The path could be read two ways." },
+export const SETUP = [
   {
+    id: "describe",
+    name: "Describe it",
+    plain: "Write one small file that names your component and says when a chat should open it.",
+    file: "orders.app.tsx",
+  },
+  {
+    id: "build",
+    name: "Build it",
+    plain: "Run one build command. Your component becomes a single file that a chat can open.",
+    file: "vite.mcp.config.ts",
+  },
+  {
+    id: "serve",
+    name: "Serve it",
+    plain: "Add it to your MCP server, the program Claude and ChatGPT connect to. Then ask for your orders.",
+    file: "server.ts",
+  },
+] as const;
+
+export const PERMISSIONS: [Permission, ...Permission[]] = [
+  {
+    id: "see",
+    name: "See an order",
+    off: "Seeing an order isn't on your list.",
+    rule: { route: "GET /api/orders/:id" },
     method: "GET",
-    path: "/api/orders",
-    query: [["export", "all"]],
-    allowed: false,
-    why: "The route allows no query keys.",
+    path: "/api/orders/A-100",
+  },
+  {
+    id: "refund",
+    name: "Refund an order",
+    off: "Refunding isn't on your list.",
+    rule: { route: "POST /api/orders/:id/refund", write: true },
+    method: "POST",
+    path: "/api/orders/A-100/refund",
+  },
+  {
+    id: "delete",
+    name: "Delete an order",
+    off: "Deleting isn't on your list.",
+    rule: { route: "DELETE /api/orders/:id", write: true },
+    method: "DELETE",
+    path: "/api/orders/A-100",
+  },
+  {
+    id: "customers",
+    name: "See all customers",
+    off: "The customer list isn't on your list.",
+    rule: { route: "GET /api/customers" },
+    method: "GET",
+    path: "/api/customers",
   },
 ];
 
@@ -122,29 +128,11 @@ export const CAPABILITIES: Capability[] = [
   },
 ];
 
-export type Viewpoint = { id: string; label: string; sees: string; never: string[] };
-export const VIEWPOINTS: Viewpoint[] = [
-  {
-    id: "component",
-    label: "Your component",
-    sees: '{ "id": "A-100", "item": "Keyboard", "total": 42, "status": "paid" }',
-    never: ["Your API's credentials", "Set-Cookie headers"],
-  },
-  {
-    id: "model",
-    label: "The model",
-    sees: "HTTP 200 GET /api/orders/:id",
-    never: ["The response body", "The order's id in the path"],
-  },
-  {
-    id: "api",
-    label: "Your API",
-    sees: "GET /api/orders/A-100, with the credentials your server adds",
-    never: ["The MCP access token", "Cookies from the chat"],
-  },
-];
-
 export const FAQ = [
+  {
+    q: "What is MCP?",
+    a: "The Model Context Protocol, an open standard that connects AI chats to other tools and data. MCP Apps are the part of it that lets a tool show a screen instead of only text.",
+  },
   {
     q: "Do I have to change my component?",
     a: "No. You write a config file next to it. If it needs providers from your app's root, you list those in a wrapper.",

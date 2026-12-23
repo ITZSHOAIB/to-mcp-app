@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { INSTALL } from "../content.js";
 
 const TOKEN =
@@ -21,39 +21,18 @@ function paint(line: string): ReactNode[] {
   return out;
 }
 
-export function Code({ source, label, lit }: { source: string; label: string; lit?: [number, number] }) {
-  const pane = useRef<HTMLElement>(null);
-  const first = lit?.[0];
-  useEffect(() => {
-    const line = first === undefined ? null : pane.current?.querySelector<HTMLElement>(`[data-line="${first}"]`);
-    // Scrolls the pane only, never the page.
-    if (line && pane.current) {
-      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      pane.current.scrollTo({
-        top: line.offsetTop - pane.current.clientHeight / 3,
-        behavior: calm ? "instant" : "smooth",
-      });
-    }
-  }, [first]);
+export function Code({ source, label }: { source: string; label: string }) {
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling pane must be reachable by keyboard.
-    <section ref={pane} className="code" tabIndex={0} aria-label={label}>
+    <section className="code" tabIndex={0} aria-label={label}>
       <code>
-        {source
-          .trimEnd()
-          .split("\n")
-          .map((line, index) => (
-            <span
-              // biome-ignore lint/suspicious/noArrayIndexKey: lines are fixed text.
-              key={index}
-              data-line={index}
-              className="line"
-              data-lit={(lit && index >= lit[0] && index <= lit[1]) || undefined}
-            >
-              {paint(line)}
-              {"\n"}
-            </span>
-          ))}
+        {source.split("\n").map((line, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: lines are fixed text.
+          <span key={index} className="line">
+            {paint(line)}
+            {"\n"}
+          </span>
+        ))}
       </code>
     </section>
   );

@@ -27,4 +27,9 @@ describe("the demo's orders API", () => {
     }
     expect(api("GET", "/api/orders/A-100")).toMatchObject({ body: { status: "paid" } });
   });
+
+  it("can start with an order already refunded", () => {
+    const api = createOrdersApi("A-100");
+    expect(api("GET", "/api/orders")).toMatchObject({ body: [{ status: "refunded" }, { status: "paid" }] });
+  });
 });

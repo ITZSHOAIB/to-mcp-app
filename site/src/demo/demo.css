@@ -8,3 +8,25 @@ body {
   background: transparent;
   overflow: hidden;
 }
+
+.pointer {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 9;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  margin: -13px;
+  background: #e8553bd9;
+  box-shadow:
+    0 0 0 3px #fff,
+    0 3px 10px #0006;
+  pointer-events: none;
+  translate: 92vw 90vh;
+  transition:
+    translate 0.75s cubic-bezier(0.45, 0.05, 0.25, 1),
+    scale 0.15s;
+}
+.pointer[data-press] {
+  scale: 0.7;
+}
