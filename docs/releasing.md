@@ -8,11 +8,11 @@ Releases use [changesets](https://github.com/changesets/changesets) and npm trus
 2. When it merges, the Release workflow opens or updates the **Version packages** pull request. It bumps the version and writes `CHANGELOG.md`.
 3. Merging that pull request runs Release again, which builds and publishes to npm with provenance.
 
-The repo is in pre-release mode (`.changeset/pre.json`, tag `beta`): versions come out as `0.1.0-beta.N` on the `beta` dist-tag. For `0.1.0` (#40), run `corepack pnpm changeset pre exit` in a pull request; the next version pull request then bumps to `0.1.0` on `latest`.
+For a pre-release line, run `corepack pnpm changeset pre enter <tag>` in a pull request: versions then come out as `x.y.z-<tag>.N` on the `<tag>` dist-tag, and `corepack pnpm changeset pre exit` ends it. Until a package has had one normal release, changesets publishes its pre-releases to `latest` as well. `0.1.0-beta.0` went out that way (#21), and `0.1.0` (#40) left pre mode.
 
 ## One-off bootstrap
 
-npm sets up a trusted publisher in the package's settings, so the package must exist before CI can publish it. The first version goes out by hand, once:
+npm sets up a trusted publisher in the package's settings, so the package must exist before CI can publish it. The first version went out by hand, once. Steps 1 to 3 were done on 2026-12-23 for `0.1.0-beta.0`; steps 4 and 5 come with the first version CI publishes.
 
 1. Merge the pull request that added this file. Release opens **Version packages (beta)**, bumping to `0.1.0-beta.0`.
 2. Check out that branch, then publish it from your machine:
