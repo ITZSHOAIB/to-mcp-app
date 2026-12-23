@@ -2,8 +2,6 @@
 
 Run your existing React components as [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) in Claude and ChatGPT. You don't change the components: you add one config file per component and a build step.
 
-> **Status: API draft.** This README describes v1 before it is built, so the API can be reviewed first. Nothing is published yet.
-
 ```tsx
 // src/mcp/orders.app.tsx
 import { toMcpApp } from "to-mcp-app";
@@ -367,7 +365,7 @@ registerApps(server, {
 - **`serverUrl` is required** with direct fetch: give the URL exactly as hosts connect to it. Each host's sandbox origin is a hash of that exact string, so `https://shop.example.com/mcp/` (with a trailing slash) is another origin. A local stdio server has no URL, so it can't use direct fetch.
 - **Allow the sandbox origin, exactly, in your upstream's CORS rules.** `registerApps` prints the Claude and ChatGPT origins once per process, to stderr. Never allow a parent domain such as `*.claudemcpcontent.com`: every other app on it could call you.
 - **Send no credentials.** Don't allow credentials in CORS, and keep no secrets in the View: any script in it can read them. A component that asks for cookies gets a response the browser blocks.
-- **Claude gets a stable origin.** Without one, Claude gives the View a new origin in every conversation, so the library sets `_meta.ui.domain` to Claude's value. ChatGPT derives its own origin from the server URL and reads `ui.domain` as your app's domain for features such as "Open in app"; what it does with Claude's value there is unchecked.
+- **Claude gets a stable origin.** Without one, Claude gives the View a new origin in every conversation, so the library sets `_meta.ui.domain` to Claude's value. ChatGPT derives its own origin from the server URL: it renders such a View and its direct fetch works, as the [release checklist](docs/release-checklist.md) shows. It also reads `ui.domain` as your app's domain for features such as "Open in app"; what it does with Claude's value there is unchecked.
 
 ## What works
 
@@ -402,7 +400,9 @@ The research behind these rules, with sources and a threat model, is in [docs/re
 
 ## Hosts
 
-Verified on Claude (web, desktop, Android, iOS) and ChatGPT. Hosts that implement the MCP Apps standard (VS Code Copilot, Goose, Cursor and others) should work but are not part of the release checks.
+Verified on Claude web, desktop and Android, and ChatGPT, with the [release checklist](docs/release-checklist.md): reads, writes, actions, forms, dialogs, clipboard, direct fetch and cancellation. Claude's iOS app is next ([#50](https://github.com/ITZSHOAIB/to-mcp-app/issues/50)). Hosts that implement the MCP Apps standard (VS Code Copilot, Goose, Cursor and others) should work but are not part of the release checks.
+
+To run the checks yourself, from a clone: `corepack pnpm host-check` starts a server with the example and the checks behind a tunnel, and prints the URL to add to each host.
 
 ## License
 
