@@ -1,5 +1,17 @@
 # to-mcp-app
 
+## 0.1.0
+
+### Minor Changes
+
+- [#41](https://github.com/ITZSHOAIB/to-mcp-app/pull/41) [`823844e`](https://github.com/ITZSHOAIB/to-mcp-app/commit/823844e40ab737642450628c6c78180b65e8be2b) Thanks [@ITZSHOAIB](https://github.com/ITZSHOAIB)! - First release. Run existing React components as MCP Apps in Claude and ChatGPT: `toMcpApp()` wraps a component, `registerApps()` serves it from your MCP server, `mcpApps()` builds it with Vite, and the bridge sends the component's own fetch and XHR calls through your server.
+
+### Patch Changes
+
+- [#48](https://github.com/ITZSHOAIB/to-mcp-app/pull/48) [`11939f8`](https://github.com/ITZSHOAIB/to-mcp-app/commit/11939f8da4e599eee6e90c47359fc45e1fdaac09) Thanks [@smithg09](https://github.com/smithg09)! - Credit both authors, Sohab Sk and Smith Gajjar, in the license and package metadata.
+
+- [#52](https://github.com/ITZSHOAIB/to-mcp-app/pull/52) [`2117628`](https://github.com/ITZSHOAIB/to-mcp-app/commit/21176286391eff53e892a1c109b3698f30607383) Thanks [@ITZSHOAIB](https://github.com/ITZSHOAIB)! - The README says what ships, and the release checklist (`docs/release-checklist.md`) passed in Claude web, desktop and Android, and ChatGPT.
+
 ## 0.1.0-beta.0
 
 ### Minor Changes
