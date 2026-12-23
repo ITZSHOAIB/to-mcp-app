@@ -4,8 +4,9 @@ import type { Permission } from "./parts/rules.js";
 export const LINKS = {
   github: "https://github.com/ITZSHOAIB/to-mcp-app",
   npm: "https://www.npmjs.com/package/to-mcp-app",
-  readme: "https://github.com/ITZSHOAIB/to-mcp-app#readme",
-  security: "https://github.com/ITZSHOAIB/to-mcp-app/blob/main/docs/research/bridge-auth-security.md",
+  // The docs are part of this site, one folder down.
+  docs: "docs/",
+  security: "docs/security/",
   example: "https://github.com/ITZSHOAIB/to-mcp-app/tree/main/examples/shadcn",
   license: "https://github.com/ITZSHOAIB/to-mcp-app/blob/main/LICENSE",
 };
@@ -120,7 +121,7 @@ export const FAQ = [
   },
   {
     q: "Is it ready for production?",
-    a: "It is a beta, and the API may change before 1.0. Pin the version you install.",
+    a: "Version 0.1 is out. The API may still change before 1.0, so pin the version you install.",
   },
   {
     q: "Who checks what the user may see?",
@@ -130,9 +131,18 @@ export const FAQ = [
 
 export const FOOTER = [
   {
+    title: "Docs",
+    links: [
+      { name: "Quick start", href: "docs/quick-start/" },
+      { name: "App config", href: "docs/app-config/" },
+      { name: "Network bridge", href: "docs/network-bridge/" },
+      { name: "Security", href: LINKS.security },
+      { name: "All docs", href: LINKS.docs },
+    ],
+  },
+  {
     title: "Project",
     links: [
-      { name: "Docs", href: LINKS.readme },
       { name: "GitHub", href: LINKS.github },
       { name: "npm", href: LINKS.npm },
       { name: "Releases", href: `${LINKS.github}/releases` },
@@ -144,7 +154,6 @@ export const FOOTER = [
     links: [
       { name: "MCP Apps are the future of SaaS", href: "https://sohab.dev/blog/mcp-apps-are-the-future-of-saas" },
       { name: "MCP Apps in a Nutshell", href: "https://www.smithgajjar.dev/p/mcp-apps-in-a-nutshell" },
-      { name: "Security notes", href: LINKS.security },
     ],
   },
   {

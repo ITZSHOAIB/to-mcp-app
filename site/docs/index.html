@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--head-->
+    <!-- Linked here, not imported by the script, so a page is never shown without its styles. -->
+    <link rel="stylesheet" href="/src/base.css" />
+    <link rel="stylesheet" href="/src/page.css" />
+    <link rel="stylesheet" href="/src/docs/docs.css" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  </head>
+  <body>
+    <div class="page">
+      <script>
+        const page = document.currentScript.parentElement;
+        const chosen = localStorage.getItem("theme");
+        if (chosen ? chosen === "dark" : matchMedia("(prefers-color-scheme: dark)").matches) page.dataset.dark = "true";
+      </script>
+      <!--body-->
+    </div>
+    <script type="module" src="/src/docs/docs.ts"></script>
+  </body>
+</html>

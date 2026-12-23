@@ -1,25 +1,18 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { INSTALL } from "../content.js";
+import { tokens } from "../source.js";
 
-const TOKEN =
-  /(?<comment>\/\/.*$)|(?<string>"[^"]*"|`[^`]*`)|(?<word>\b(?:import|from|export|default|const|return|function|new|async|await|type|true|false)\b)/g;
-
-export function paint(line: string): ReactNode[] {
-  const out: ReactNode[] = [];
-  let at = 0;
-  for (const match of line.matchAll(TOKEN)) {
-    const kind = Object.entries(match.groups ?? {}).find(([, value]) => value)?.[0];
-    out.push(
-      line.slice(at, match.index),
-      <span key={match.index} className={`t-${kind}`}>
-        {match[0]}
-      </span>,
-    );
-    at = match.index + match[0].length;
-  }
-  out.push(line.slice(at));
-  return out;
-}
+export const paint = (line: string): ReactNode[] =>
+  tokens(line).map(({ text, kind }, index) =>
+    kind ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the line is fixed text.
+      <span key={index} className={`t-${kind}`}>
+        {text}
+      </span>
+    ) : (
+      text
+    ),
+  );
 
 export function Code({ source, label }: { source: string; label: string }) {
   return (

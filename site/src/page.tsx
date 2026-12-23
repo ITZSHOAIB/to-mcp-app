@@ -8,6 +8,7 @@ import key from "./assets/key.webp";
 import signpost from "./assets/signpost.webp";
 import twilight from "./assets/twilight.webp";
 import { FOOTER, LEAD, LINKS, PAINTINGS, PHOTO } from "./content.js";
+import { LOGOS } from "./logos.js";
 import { Install } from "./parts/code.js";
 import { KnowsDemo, Questions, RulesDemo, SetupDemo, WhatDemo, WhyDemo } from "./parts/explain.js";
 import { FitDemo } from "./parts/fit-demo.js";
@@ -18,7 +19,11 @@ import { useSeen } from "./parts/use-seen.js";
 import "./page.css";
 
 export function Page() {
-  const [dark, setDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
+  // The docs share this choice, so it follows the reader from page to page.
+  const [dark, setDark] = useState(() => {
+    const chosen = localStorage.getItem("theme");
+    return chosen ? chosen === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  });
   const top = useRef<HTMLElement>(null);
   const hero = useSeen(top, 0, "-140px 0px 0px");
   const [place, setPlace] = useState<Place>("app");
@@ -29,16 +34,35 @@ export function Page() {
           to-mcp-app
         </a>
         <nav aria-label="Main">
-          <a href="#what">What it is</a>
-          <a href="#setup">How it works</a>
-          <a href={LINKS.readme}>Docs</a>
-          <a href={LINKS.github}>GitHub</a>
-          <button type="button" className="theme" aria-pressed={dark} onClick={() => setDark(!dark)}>
-            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-              <title>Theme</title>
-              <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="2" />
-              <path d="M10 2a8 8 0 0 1 0 16Z" fill="currentColor" />
+          <a className="wide" href="#what">
+            What it is
+          </a>
+          <a className="wide" href="#setup">
+            How it works
+          </a>
+          <a href={LINKS.docs}>Docs</a>
+          <a className="logo wide" href={LINKS.github}>
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <path d={LOGOS.github} fill="currentColor" />
             </svg>
+            <span className="sr-only">GitHub</span>
+          </a>
+          <a className="logo wide" href={LINKS.npm}>
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <path d={LOGOS.npm} fill="currentColor" />
+            </svg>
+            <span className="sr-only">npm</span>
+          </a>
+          <button
+            type="button"
+            className="theme"
+            aria-pressed={dark}
+            onClick={() => {
+              setDark(!dark);
+              localStorage.setItem("theme", dark ? "light" : "dark");
+            }}
+          >
+            <span className="switch" aria-hidden="true" />
             <span className="sr-only">Dark theme</span>
           </button>
           <a className="nav-start" href="#start">
@@ -77,6 +101,10 @@ export function Page() {
             an open standard, and Claude and ChatGPT both support them. We tested to-mcp-app in both.
           </p>
           <WhatDemo />
+          <p className="after">
+            <a href="docs/">Read the introduction</a>
+            <a href="docs/how-it-works/">How it fits together</a>
+          </p>
         </section>
 
         <div className="band">
@@ -87,6 +115,10 @@ export function Page() {
               It relies on things your app gives it, and a chat has none of them. to-mcp-app brings them along.
             </p>
             <WhyDemo />
+            <p className="after">
+              <a href="docs/app-config/">Set up the wrapper and props</a>
+              <a href="docs/actions/">Connect actions</a>
+            </p>
           </section>
         </div>
 
@@ -94,6 +126,7 @@ export function Page() {
           <h2>Three steps, and the component stays as it is.</h2>
           <SetupDemo />
           <p className="after">
+            <a href="docs/quick-start/">Follow the quick start</a>
             <a href={LINKS.example}>See a full example app</a>
           </p>
         </section>
@@ -111,6 +144,10 @@ export function Page() {
               </div>
             </div>
             <RulesDemo />
+            <p className="after">
+              <a href="docs/network-bridge/">How the network bridge works</a>
+              <a href="docs/direct-fetch/">Direct fetch</a>
+            </p>
           </section>
         </div>
 
@@ -124,7 +161,7 @@ export function Page() {
                 Seats load straight into your component. The AI hears that a request worked, plus any text you choose to
                 send.
               </p>
-              <a href={LINKS.security}>Read the security notes</a>
+              <a href={LINKS.security}>Read the security model</a>
             </div>
             <KnowsDemo />
           </div>
@@ -134,12 +171,19 @@ export function Page() {
           <h2>Will your component work?</h2>
           <p className="lead">Tick what it uses. You get the answer, and the setup that goes with it.</p>
           <FitDemo />
+          <p className="after">
+            <a href="docs/what-works/">See everything that works</a>
+            <a href="docs/hosts/">Supported hosts</a>
+          </p>
         </section>
 
         <div className="band">
           <section id="questions" className="wrap narrow">
             <h2>Questions</h2>
             <Questions />
+            <p className="after">
+              <a href="docs/">More in the docs</a>
+            </p>
           </section>
         </div>
       </main>
@@ -152,8 +196,12 @@ export function Page() {
         <section id="start">
           <img className="object" src={traveller} alt="" />
           <h2>Make your first MCP App.</h2>
-          <p>Tested in Claude and ChatGPT. Free, open source and in beta.</p>
+          <p>Tested in Claude and ChatGPT. Free and open source.</p>
           <Install />
+          <p className="more">
+            <a href={LINKS.docs}>Read the docs</a>
+            <a href={LINKS.npm}>View on npm</a>
+          </p>
         </section>
         <footer>
           <div className="foot">
