@@ -15,5 +15,5 @@
     "paths": { "to-mcp-app/server": ["./src/server.ts"] }
   },
   "include": ["src", "test", "scripts", "*.ts"],
-  "exclude": ["scripts/external-app/files"]
+  "exclude": ["scripts/external-app/files", "scripts/host-check"]
 }
