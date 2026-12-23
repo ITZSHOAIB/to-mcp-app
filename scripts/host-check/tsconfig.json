@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "types": ["node", "vite/client"],
+    "paths": {
+      "to-mcp-app": ["../../src/index.ts"],
+      "to-mcp-app/server": ["../../src/server.ts"],
+      "to-mcp-app/vite": ["../../src/vite.ts"]
+    }
+  },
+  "include": ["*.ts", "checks"],
+  "exclude": []
+}

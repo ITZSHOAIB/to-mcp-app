@@ -50,7 +50,7 @@
   },
   "scripts": {
     "build": "rimraf dist && tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit && tsc -p examples/shadcn",
+    "typecheck": "tsc --noEmit && tsc -p examples/shadcn && tsc -p scripts/host-check",
     "lint": "biome check",
     "lint:fix": "biome check --write",
     "test": "vitest run",
@@ -59,6 +59,7 @@
     "deps": "depcruise src --config .dependency-cruiser.cjs",
     "test:package": "pnpm build && node scripts/check-package.mjs",
     "external": "vitest run --config scripts/external-app/vitest.config.ts",
+    "host-check": "pnpm build && vite build -c examples/shadcn/vite.mcp.config.ts && vite build -c scripts/host-check/vite.config.ts && node scripts/host-check/server.ts",
     "changeset": "changeset",
     "changeset:publish": "pnpm build && changeset publish"
   },
