@@ -15,7 +15,7 @@ const about = {
   name: "to-mcp-app",
   description: DESCRIPTION,
   url: `${ORIGIN}${BASE}`,
-  codeRepository: "https://github.com/ITZSHOAIB/to-mcp-app",
+  codeRepository: "https://github.com/pairbuilt/to-mcp-app",
   programmingLanguage: "TypeScript",
   license: "https://opensource.org/licenses/MIT",
   author: [

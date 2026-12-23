@@ -400,7 +400,7 @@ The research behind these rules, with sources and a threat model, is in [docs/re
 
 ## Hosts
 
-Verified on Claude web, desktop and Android, and ChatGPT, with the [release checklist](docs/release-checklist.md): reads, writes, actions, forms, dialogs, clipboard, direct fetch and cancellation. Claude's iOS app is next ([#50](https://github.com/ITZSHOAIB/to-mcp-app/issues/50)). Hosts that implement the MCP Apps standard (VS Code Copilot, Goose, Cursor and others) should work but are not part of the release checks.
+Verified on Claude web, desktop and Android, and ChatGPT, with the [release checklist](docs/release-checklist.md): reads, writes, actions, forms, dialogs, clipboard, direct fetch and cancellation. Claude's iOS app is next ([#50](https://github.com/pairbuilt/to-mcp-app/issues/50)). Hosts that implement the MCP Apps standard (VS Code Copilot, Goose, Cursor and others) should work but are not part of the release checks.
 
 To run the checks yourself, from a clone: `corepack pnpm host-check` starts a server with the example and the checks behind a tunnel, and prints the URL to add to each host.
 

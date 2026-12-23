@@ -2,13 +2,13 @@
 import type { Permission } from "./parts/rules.js";
 
 export const LINKS = {
-  github: "https://github.com/ITZSHOAIB/to-mcp-app",
+  github: "https://github.com/pairbuilt/to-mcp-app",
   npm: "https://www.npmjs.com/package/to-mcp-app",
   // The docs are part of this site, one folder down.
   docs: "docs/",
   security: "docs/security/",
-  example: "https://github.com/ITZSHOAIB/to-mcp-app/tree/main/examples/shadcn",
-  license: "https://github.com/ITZSHOAIB/to-mcp-app/blob/main/LICENSE",
+  example: "https://github.com/pairbuilt/to-mcp-app/tree/main/examples/shadcn",
+  license: "https://github.com/pairbuilt/to-mcp-app/blob/main/LICENSE",
 };
 
 export const INSTALL = "npm install to-mcp-app";

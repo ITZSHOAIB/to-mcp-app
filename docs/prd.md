@@ -104,7 +104,7 @@ Sources, measurements and the full threat model: [docs/research/bridge-auth-secu
 
 1. **Spike** (throwaway; done 2026-12-12, see Spike outcome): the network bridge on real Claude and ChatGPT, with a deliberately complex component: nested children, a custom hook, a context provider, React Query fetching through the bridge, and router hooks. It answered the questions open at the time.
 2. **README-first API**: write the README as if v1 shipped (`toMcpApp` config, server helper, Vite plugin, bridge routes) and review it as one PR before implementation.
-3. **Epics**: [App #2](https://github.com/ITZSHOAIB/to-mcp-app/issues/2), [Bridge #3](https://github.com/ITZSHOAIB/to-mcp-app/issues/3) and [Release #4](https://github.com/ITZSHOAIB/to-mcp-app/issues/4), each a checklist of vertical slices derived backwards from the demo sentence.
+3. **Epics**: [App #2](https://github.com/pairbuilt/to-mcp-app/issues/2), [Bridge #3](https://github.com/pairbuilt/to-mcp-app/issues/3) and [Release #4](https://github.com/pairbuilt/to-mcp-app/issues/4), each a checklist of vertical slices derived backwards from the demo sentence.
 4. **Build** slice by slice through the quality gate.
 5. **Outreach**: share the spike demo on Skybridge's Discord before the API freezes.
 

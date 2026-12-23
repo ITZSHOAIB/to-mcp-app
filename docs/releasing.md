@@ -27,5 +27,5 @@ npm sets up a trusted publisher in the package's settings, so the package must e
 
    The first publish also points `latest` at this version; npm always needs a `latest`. It moves to `0.1.0` when that ships.
 3. Merge **Version packages (beta)**. Release sees `0.1.0-beta.0` already on npm and skips it.
-4. Right before merging the next version pull request (the first one CI publishes), open the package on npmjs.com, **Settings → Trusted publishing**, and add GitHub Actions: owner `ITZSHOAIB`, repository `to-mcp-app`, workflow `release.yml`, no environment. Allow direct publishing with `npm publish`, not only staged publishing. A new setup expires unless it publishes within 2 days, so don't add it earlier.
+4. Right before merging the next version pull request (the first one CI publishes), open the package on npmjs.com, **Settings → Trusted publishing**, and add GitHub Actions: owner `pairbuilt`, repository `to-mcp-app`, workflow `release.yml`, no environment. Allow direct publishing with `npm publish`, not only staged publishing. A new setup expires unless it publishes within 2 days, so don't add it earlier.
 5. Once CI has published, under **Publishing access** require two-factor authentication and disallow tokens.
