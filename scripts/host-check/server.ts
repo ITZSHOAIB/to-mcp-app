@@ -34,9 +34,9 @@ function slow(signal: AbortSignal): Promise<Response> {
   });
 }
 
-/** Prints the quick tunnel's URL once cloudflared has one. */
+/** The quick tunnel's URL, once cloudflared has one. Pinned: npx downloads and runs its binary. */
 function tunnel(port: number): Promise<string> {
-  const child = spawn("npx", ["-y", "cloudflared", "tunnel", "--url", `http://127.0.0.1:${port}`], {
+  const child = spawn("npx", ["-y", "cloudflared@0.9.0", "tunnel", "--url", `http://127.0.0.1:${port}`], {
     shell: process.platform === "win32",
     stdio: ["ignore", "pipe", "pipe"],
   });
