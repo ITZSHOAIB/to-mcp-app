@@ -22,13 +22,13 @@
       "url": "https://www.smithgajjar.dev"
     }
   ],
-  "homepage": "https://github.com/ITZSHOAIB/to-mcp-app#readme",
+  "homepage": "https://github.com/pairbuilt/to-mcp-app#readme",
   "bugs": {
-    "url": "https://github.com/ITZSHOAIB/to-mcp-app/issues"
+    "url": "https://github.com/pairbuilt/to-mcp-app/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ITZSHOAIB/to-mcp-app.git"
+    "url": "git+https://github.com/pairbuilt/to-mcp-app.git"
   },
   "type": "module",
   "packageManager": "pnpm@10.34.10",

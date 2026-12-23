@@ -6,8 +6,8 @@ import { anchor, type Links, resolveLink } from "./markdown.js";
 import { type DocPage, TABS } from "./pages.js";
 
 export const BASE = "/to-mcp-app/";
-export const ORIGIN = "https://itzshoaib.github.io";
-const REPO = "https://github.com/ITZSHOAIB/to-mcp-app";
+export const ORIGIN = "https://pairbuilt.github.io";
+const REPO = "https://github.com/pairbuilt/to-mcp-app";
 const NPM = "https://www.npmjs.com/package/to-mcp-app";
 
 export const esc = (text: string) =>
