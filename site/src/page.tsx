@@ -74,7 +74,7 @@ export function Page() {
           <h2>A chat you can click, not only read.</h2>
           <p className="lead">
             Most chats answer in text. With an MCP App, the answer can be a real screen, with real buttons. MCP Apps are
-            an open standard, and Claude and ChatGPT both support them.
+            an open standard, and Claude and ChatGPT both support them. We tested to-mcp-app in both.
           </p>
           <WhatDemo />
         </section>
@@ -152,7 +152,7 @@ export function Page() {
         <section id="start">
           <img className="object" src={traveller} alt="" />
           <h2>Make your first MCP App.</h2>
-          <p>Free and open source. In beta.</p>
+          <p>Tested in Claude and ChatGPT. Free, open source and in beta.</p>
           <Install />
         </section>
         <footer>

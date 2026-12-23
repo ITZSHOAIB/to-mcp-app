@@ -116,7 +116,7 @@ export const FAQ = [
   },
   {
     q: "Where does it run?",
-    a: "It targets Claude and ChatGPT. Other hosts that follow the MCP Apps standard should work, but they are not part of our release checks.",
+    a: "We tested it in ChatGPT and in Claude on the web, desktop and Android. The Claude iOS app is not tested yet. Other hosts that follow the MCP Apps standard should work, but we do not test them.",
   },
   {
     q: "Is it ready for production?",
