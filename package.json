@@ -1,6 +1,6 @@
 {
   "name": "to-mcp-app",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Run your existing React components as MCP Apps in Claude and ChatGPT.",
   "keywords": [
     "mcp",

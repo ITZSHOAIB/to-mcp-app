@@ -1,5 +1,11 @@
 # to-mcp-app
 
+## 0.1.1
+
+### Patch Changes
+
+- [#55](https://github.com/pairbuilt/to-mcp-app/pull/55) [`8704842`](https://github.com/pairbuilt/to-mcp-app/commit/870484212554ecc6a97d2ab0acda9cf0a766de94) Thanks [@ITZSHOAIB](https://github.com/ITZSHOAIB)! - The repository moved to the `pairbuilt` organization: https://github.com/pairbuilt/to-mcp-app. Old links redirect.
+
 ## 0.1.0
 
 ### Minor Changes
