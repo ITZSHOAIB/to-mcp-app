@@ -4,12 +4,17 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Release runs these before publishing, and dispatches them for the release
+  # pull request, which GITHUB_TOKEN opens without starting workflows.
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.ref }}
+  # Keyed by the calling workflow, so Release's run never cancels this one.
+  group: checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -56,12 +61,29 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
 
+  react18:
+    name: React 18
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm add -D react@18.3.1 react-dom@18.3.1
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test
+      # The shadcn example needs React 19: react-router 8 requires it.
+      - run: pnpm e2e --exclude test/example.e2e.test.ts
+
   required:
     name: Required
     if: always()
-    needs: [static, test, e2e]
+    needs: [static, test, e2e, react18]
     runs-on: ubuntu-latest
     steps:
       - name: Every check passed
         run: |
-          [ "${{ needs.static.result }}" = success ] && [ "${{ needs.test.result }}" = success ] && [ "${{ needs.e2e.result }}" = success ]
+          [ "${{ needs.static.result }}" = success ] && [ "${{ needs.test.result }}" = success ] && [ "${{ needs.e2e.result }}" = success ] && [ "${{ needs.react18.result }}" = success ]
