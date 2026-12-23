@@ -1,40 +1,30 @@
 // The page's explanations. Each one is something to try, and says what happened in plain words.
 import { useEffect, useRef, useState } from "react";
-import serverSource from "../../../examples/shadcn/server.ts?raw";
-import appSource from "../../../examples/shadcn/src/mcp/orders.app.tsx?raw";
-import viteSource from "../../../examples/shadcn/vite.mcp.config.ts?raw";
-import {
-  BUILD_START,
-  CAPABILITIES,
-  CONFIG_START,
-  FAQ,
-  GAPS,
-  PERMISSIONS,
-  SERVER_START,
-  SETUP,
-  VERDICTS,
-} from "../content.js";
+import { BUILD_START, CONFIG_START, FAQ, GAPS, PERMISSIONS, SERVER_START, SETUP } from "../content.js";
+import appSource from "../seats/seats.app.tsx?raw";
+import serverSource from "../seats/server.ts?raw";
+import viteSource from "../seats/vite.mcp.config.ts?raw";
 import { between } from "../source.js";
 import { Code } from "./code.js";
-import { OrderCard } from "./order-card.js";
 import { type Permission, reaches } from "./rules.js";
+import { SeatCard } from "./seat-card.js";
 import { isCalm, useSeen } from "./use-seen.js";
 
 const TALK = [
-  ["you", "Show me my orders"],
-  ["chat", "You have 2 orders. A-100, a keyboard, €42.00, paid. B-200, a monitor, €180.00, paid."],
-  ["you", "Refund the keyboard"],
-  ["chat", "That is €42.00 for order A-100. Shall I go ahead?"],
-  ["you", "Yes"],
-  ["chat", "Done. Order A-100 is refunded."],
+  ["you", "Get me two seats for Friday"],
+  ["chat", "37 seats are free: A4, B3, B6, C2, C6, C7, D1, D2, D5, D6, D10, E2, E3, E8 and 23 more."],
+  ["you", "Which are together, near the middle?"],
+  ["chat", "D5 and D6, €72 each."],
+  ["you", "What's the view like?"],
+  ["chat", "Row D is the fourth row, close to the centre. Shall I book them?"],
 ] as const;
 
-/** The same refund, by typing and by clicking. */
+/** The same two seats, by typing and by clicking. */
 export function WhatDemo() {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useSeen(ref, 0.5);
   const [said, setSaid] = useState(() => (isCalm() ? TALK.length : 1));
-  const [refunded, setRefunded] = useState(false);
+  const [booked, setBooked] = useState(false);
   useEffect(() => {
     if (!seen.ever || said >= TALK.length) return;
     const timer = setTimeout(() => setSaid(said + 1), 1300);
@@ -56,19 +46,19 @@ export function WhatDemo() {
         <figcaption>The same chat with an MCP App</figcaption>
         <div className="talk">
           <p data-who="you" data-said>
-            Show me my orders
+            Get me two seats for Friday
           </p>
-          <OrderCard refunded={refunded} onRefund={() => setRefunded(true)} />
+          <SeatCard booked={booked} onBook={() => setBooked(true)} />
           <p className="hint" aria-live="polite">
-            {refunded ? (
+            {booked ? (
               <>
-                One click, and it's done.{" "}
-                <button type="button" onClick={() => setRefunded(false)}>
+                Done, and you saw what you picked.{" "}
+                <button type="button" onClick={() => setBooked(false)}>
                   Undo it
                 </button>
               </>
             ) : (
-              "Go on, press the button."
+              "Go on, pick your seats and book."
             )}
           </p>
         </div>
@@ -84,7 +74,7 @@ export function WhyDemo() {
   const seen = useSeen(ref, 0.5);
   const [on, setOn] = useState<Gap[]>(() => (isCalm() ? GAPS.map(({ id }) => id) : []));
   const [mine, setMine] = useState(isCalm);
-  const [refunded, setRefunded] = useState(false);
+  const [booked, setBooked] = useState(false);
   const [dead, setDead] = useState(0);
   useEffect(() => {
     const next = GAPS[on.length];
@@ -96,13 +86,13 @@ export function WhyDemo() {
   return (
     <div className="gaps" ref={ref}>
       <div className="gap-chat">
-        <p data-who="you">Show me my orders</p>
+        <p data-who="you">Get me two seats for Friday</p>
         <div key={dead} className={dead ? "shake" : undefined}>
-          <OrderCard
+          <SeatCard
             empty={!has("data")}
             plain={!has("look")}
-            refunded={refunded && has("data") && has("buttons")}
-            onRefund={() => (has("data") && has("buttons") ? setRefunded(true) : setDead(dead + 1))}
+            booked={booked && has("data") && has("buttons")}
+            onBook={() => (has("data") && has("buttons") ? setBooked(true) : setDead(dead + 1))}
           />
         </div>
         <p className="hint" aria-live="polite">
@@ -122,7 +112,7 @@ export function WhyDemo() {
               checked={has(gap.id)}
               onChange={() => {
                 setMine(true);
-                setRefunded(false);
+                setBooked(false);
                 setOn(has(gap.id) ? on.filter((id) => id !== gap.id) : [...on, gap.id]);
               }}
             />
@@ -176,7 +166,7 @@ export function SetupDemo() {
 }
 
 export function RulesDemo() {
-  const [on, setOn] = useState(["see", "refund"]);
+  const [on, setOn] = useState(["see", "book"]);
   const [tried, setTried] = useState<{ permission: Permission; ok: boolean; key: number }>();
   const attempt = (permission: Permission, list = on) =>
     setTried({
@@ -240,59 +230,26 @@ export function KnowsDemo() {
     <div className="knows">
       <div>
         <h3>On the user's screen</h3>
-        <OrderCard>
-          <button type="button" onClick={() => setAsked(!asked)}>
-            {asked ? "Start again" : "Ask about this order"}
+        <SeatCard booked>
+          <button type="button" className="card-main" onClick={() => setAsked(!asked)}>
+            {asked ? "Start again" : "Ask about my seats"}
           </button>
-        </OrderCard>
+        </SeatCard>
       </div>
       <div aria-live="polite">
         <h3>What the AI has been told</h3>
         <ul>
-          <li>A request for one order worked.</li>
+          <li>A request for seats worked. So did a booking.</li>
           {asked && (
             <>
-              <li className="fresh">The orders view shows order A-100: Keyboard, 42 EUR, paid.</li>
-              <li className="fresh">Tell me about order A-100.</li>
+              <li className="fresh">Booked for fri: Row D, seats 5 and 6, 144 EUR.</li>
+              <li className="fresh">Tell me about my seats.</li>
             </>
           )}
         </ul>
         <p className="hint">
-          {asked
-            ? "You chose to share this, by connecting the button."
-            : "Not which order, what it was or what it cost."}
+          {asked ? "You chose to share this, by connecting the button." : "Not which seats, or what they cost."}
         </p>
-      </div>
-    </div>
-  );
-}
-
-export function CompatDemo() {
-  const [picked, setPicked] = useState(CAPABILITIES[0]);
-  if (!picked) return null;
-  return (
-    <div className="compat">
-      <fieldset className="choice">
-        <legend className="sr-only">What your component uses</legend>
-        {CAPABILITIES.map((option) => (
-          <label key={option.name}>
-            <input
-              type="radio"
-              name="uses"
-              className="sr-only"
-              checked={option === picked}
-              onChange={() => setPicked(option)}
-            />
-            <span>{option.name}</span>
-          </label>
-        ))}
-      </fieldset>
-      <div className="verdict" data-verdict={picked.verdict} aria-live="polite">
-        <p className="sr-only">{picked.name}</p>
-        <p key={VERDICTS[picked.verdict]} className="verdict-result fresh">
-          {VERDICTS[picked.verdict]}
-        </p>
-        <p>{picked.note}</p>
       </div>
     </div>
   );

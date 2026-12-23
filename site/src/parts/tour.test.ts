@@ -17,9 +17,9 @@ test("the running component carries on from one step to the next", () => {
 });
 
 test("a jump, a loop or a visitor's own clicks start the component again in the state the step needs", () => {
-  expect(startFor(3, 0, false)).toBe("paid");
-  expect(startFor(0, 2, false)).toBe("paid");
-  expect(startFor(1, 3, false)).toBe("refunded");
-  expect(startFor(1, 2, true)).toBe("paid");
-  expect(startFor(2, 2, false)).toBe("paid");
+  expect(startFor(3, 0, false)).toBe("free");
+  expect(startFor(0, 2, false)).toBe("free");
+  expect(startFor(1, 3, false)).toBe("booked");
+  expect(startFor(1, 2, true)).toBe("free");
+  expect(startFor(2, 2, false)).toBe("free");
 });

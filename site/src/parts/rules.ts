@@ -8,7 +8,7 @@ export type Permission = { id: string; name: string; off: string; rule: BridgeRo
 export const reaches = (allowed: Permission[], { method, path }: Permission) =>
   !!matchRoute(
     compileRoutes(
-      "orders",
+      "seats",
       allowed.map(({ rule }) => rule),
     ),
     { method, path, query: [] },

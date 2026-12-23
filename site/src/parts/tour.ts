@@ -1,12 +1,12 @@
 // The hero's tour: which scene each step shows, and when the running component can simply carry on.
 export type Place = "app" | "chat";
-export type Start = "paid" | "refunded";
+export type Start = "free" | "booked";
 
 export const STEPS: { label: string; place: Place; start: Start; time: number }[] = [
-  { label: "Your app today", place: "app", start: "paid", time: 3400 },
-  { label: "Someone asks in a chat", place: "chat", start: "paid", time: 5000 },
-  { label: "They use it right there", place: "chat", start: "paid", time: 7800 },
-  { label: "Your app is up to date", place: "app", start: "refunded", time: 4200 },
+  { label: "Your app today", place: "app", start: "free", time: 3400 },
+  { label: "Someone asks in a chat", place: "chat", start: "free", time: 5000 },
+  { label: "They use it right there", place: "chat", start: "free", time: 10800 },
+  { label: "Your app is up to date", place: "app", start: "booked", time: 4200 },
 ];
 
 export const placeOf = (step: number): Place => STEPS[step]?.place ?? "app";

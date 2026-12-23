@@ -1,13 +1,16 @@
-// The hero's demo plays a short tour by itself. One running copy of the example's OrdersPage sits still
+// The hero's demo plays a short tour by itself. One running copy of the seat picker sits still
 // while the place around it changes. A visitor can take over at any moment.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Order } from "../demo/api.js";
+import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FromDemo, ToDemo } from "../demo/messages.js";
+import type { Booking } from "../seats/api.js";
+import { describe } from "../seats/seat-picker.js";
 import { nextStep, type Place, placeOf, STEPS, type Start, startFor } from "./tour.js";
 import { isCalm, useSeen } from "./use-seen.js";
 
-const QUESTION = "Show me my orders";
-const money = new Intl.NumberFormat("en", { style: "currency", currency: "EUR" });
+const QUESTION = "Get me two seats for Friday";
+/** The seats the tour books. */
+const BOOKED = "D5,D6";
+const NIGHTS: Record<string, string> = { thu: "Thursday", fri: "Friday", sat: "Saturday" };
 
 export function HeroDemo({ onPlace }: { onPlace: (place: Place) => void }) {
   const stage = useRef<HTMLDivElement>(null);
@@ -19,12 +22,12 @@ export function HeroDemo({ onPlace }: { onPlace: (place: Place) => void }) {
   const [visit, setVisit] = useState(0);
   const [playing, setPlaying] = useState(() => !isCalm());
   const [touched, setTouched] = useState(false);
-  const [run, setRun] = useState<{ key: number; start: Start }>({ key: 0, start: "paid" });
+  const [run, setRun] = useState<{ key: number; start: Start }>({ key: 0, start: "free" });
   const [ready, setReady] = useState(false);
-  const [height, setHeight] = useState(184);
+  const [height, setHeight] = useState(438);
   const [typed, setTyped] = useState(0);
   const [opened, setOpened] = useState(false);
-  const [asked, setAsked] = useState<Order[]>([]);
+  const [asked, setAsked] = useState<Booking[]>([]);
   const place = placeOf(step);
   const showing = ready && (step !== 1 || opened);
   const sent = step === 2 || (step === 1 && typed > QUESTION.length);
@@ -61,7 +64,7 @@ export function HeroDemo({ onPlace }: { onPlace: (place: Place) => void }) {
       if (origin !== window.location.origin || source !== iframe.current?.contentWindow) return;
       if (data.type === "ready") setReady(true);
       if (data.type === "size") setHeight(data.height);
-      if (data.type === "ask" && inChat.current) setAsked((all) => [...all.slice(-1), data.order]);
+      if (data.type === "ask" && inChat.current) setAsked((all) => [...all.slice(-1), data.booking]);
       if (data.type === "touch") {
         setTouched(true);
         setPlaying(false);
@@ -76,8 +79,7 @@ export function HeroDemo({ onPlace }: { onPlace: (place: Place) => void }) {
   useEffect(() => {
     if (!ready) return;
     const calm = isCalm();
-    if (step === 2) post({ type: "play", what: "refund", calm });
-    if (step === 3) post({ type: "play", what: "back", calm });
+    if (step === 2) post({ type: "play", calm });
     if (step !== 1) return;
     if (calm) {
       setTyped(QUESTION.length + 1);
@@ -94,7 +96,7 @@ export function HeroDemo({ onPlace }: { onPlace: (place: Place) => void }) {
         setTyped(count);
         open = setTimeout(() => setOpened(true), 700);
       } else setTyped(Math.min(count, QUESTION.length));
-    }, 60);
+    }, 45);
     return () => {
       clearInterval(typing);
       clearTimeout(open);
@@ -155,15 +157,15 @@ export function HeroDemo({ onPlace }: { onPlace: (place: Place) => void }) {
         </button>
       </div>
 
-      <div className="stage" ref={stage}>
+      <div className="stage" ref={stage} style={{ "--slot": `${height}px` } as CSSProperties}>
         <div className="window window-app" data-active={place === "app" || undefined}>
-          <div className="window-bar">shop.example.com/orders</div>
+          <div className="window-bar">harbourhall.example.com/friday</div>
           <div className="app-body">
             <div className="app-nav" aria-hidden="true">
-              <b>Shop</b>
-              <span data-on>Orders</span>
-              <span>Products</span>
-              <span>Customers</span>
+              <b>Harbour Hall</b>
+              <span data-on>Tickets</span>
+              <span>Programme</span>
+              <span>Visit</span>
             </div>
             <div className="slot" data-slot="app" style={{ height }} />
           </div>
@@ -180,15 +182,15 @@ export function HeroDemo({ onPlace }: { onPlace: (place: Place) => void }) {
             </p>
             <div className="slot" data-slot="chat" style={{ height }} />
             <div aria-live="polite" className="replies">
-              {asked.map((order, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: the same order can be asked about twice.
+              {asked.map((booking, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: the same seats can be asked about twice.
                 <div key={index} className="fresh">
                   <p className="said" data-sent>
-                    Tell me about order {order.id}.
+                    Tell me about my seats.
                   </p>
                   <p>
-                    Order {order.id} is a {order.item.toLowerCase()} for {money.format(order.total)}.{" "}
-                    {order.status === "paid" ? "It is paid." : "It was refunded."}
+                    You have {describe(booking.seats).replace(/^./, (letter) => letter.toLowerCase())} for{" "}
+                    {NIGHTS[booking.night]}, €{booking.total} in total. Doors open at 19:00.
                   </p>
                 </div>
               ))}
@@ -202,8 +204,8 @@ export function HeroDemo({ onPlace }: { onPlace: (place: Place) => void }) {
           <iframe
             key={run.key}
             ref={iframe}
-            title="The orders component, running with sample data"
-            src={`${import.meta.env.BASE_URL}demo.html${run.start === "refunded" ? "#A-100" : ""}`}
+            title="The seat picker, running with sample data"
+            src={`${import.meta.env.BASE_URL}demo.html${run.start === "booked" ? `#${BOOKED}` : ""}`}
             style={{ height }}
           />
         </div>

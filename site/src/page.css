@@ -10,7 +10,7 @@
   --word: #a8321d;
   --good: #1d6a4d;
   --track: #aebcc1;
-  background: var(--bg);
+  background: var(--bg) url("./assets/grain.webp") 0 0 / 180px;
   color: var(--ink);
   font:
     400 18px / 1.55 "Instrument Sans",
@@ -103,13 +103,68 @@ html:has(.page[data-dark]) {
   opacity: 0;
   scale: 1.09;
 }
+/* On the hero the header stands straight on the sky, which fades behind it. Past the hero it gets a bar. */
 .page .nav {
+  position: absolute;
+  z-index: 20;
+  top: 26px;
+  left: 50%;
+  translate: -50% 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  width: min(1160px, 100% - 40px);
-  margin-inline: auto;
-  padding-top: 20px;
+  width: min(1240px, 100% - 88px);
+  color: #0d1c22;
+  transition: color 0.6s;
+}
+.page .nav[data-place="chat"] {
+  color: #fff;
+}
+.page .nav[data-past] {
+  position: fixed;
+  top: 12px;
+  width: min(1280px, 100% - 48px);
+  padding: 7px 7px 7px 20px;
+  border-radius: 18px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--card) 95%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ink) 11%, transparent),
+    0 8px 24px #0c181d2e;
+  animation: nav-in 0.5s var(--glide);
+}
+.scenery::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 190px;
+  background: linear-gradient(#f4f8f5e6, #f4f8f58c 45%, #f4f8f500);
+  transition: opacity 0.6s;
+}
+.scenery::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 210px;
+  background: linear-gradient(#0a0f12d9, #0a0f1280 45%, #0a0f1200);
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.hero[data-place="chat"] .scenery::before {
+  opacity: 1;
+}
+.hero[data-place="chat"] .scenery::after {
+  opacity: 0;
+}
+@keyframes nav-in {
+  from {
+    transform: translateY(-90px);
+  }
+}
+/* The other sections have room above them for the header. */
+#start {
+  scroll-margin-top: 84px;
 }
 .page .brand {
   font-size: 22px;
@@ -120,24 +175,38 @@ html:has(.page[data-dark]) {
 .page .nav nav {
   display: flex;
   align-items: center;
-  gap: 28px;
-  font-size: 16px;
-  font-weight: 500;
+  gap: 30px;
+  font-size: 17px;
+  font-weight: 600;
 }
 .page .nav nav a {
   text-decoration: none;
   padding-block: 10px;
 }
-.page .nav nav a:hover {
+.page .nav nav a:not(.nav-start):hover {
   text-decoration: underline;
   text-underline-offset: 6px;
+}
+.page .nav .nav-start {
+  background: linear-gradient(#e8553b, #c33a20);
+  color: #fff;
+  font-weight: 600;
+  line-height: 24px;
+  padding: 10px 20px;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px #ffffff59,
+    0 1px 2px #0004;
+}
+.page .nav .nav-start:hover {
+  background: linear-gradient(#ee644b, #cf4126);
 }
 .theme {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
-  margin-right: -10px;
+  margin-inline: -12px;
 }
 .theme svg {
   transition: rotate 0.6s var(--spring);
@@ -149,7 +218,9 @@ html:has(.page[data-dark]) {
   display: grid;
   justify-items: center;
   text-align: center;
-  padding: clamp(28px, 2.8vw, 40px) 20px 0;
+  position: relative;
+  z-index: 2;
+  padding: 124px 20px 0;
 }
 .page h1 {
   font-size: clamp(40px, 5vw, 72px);
@@ -157,11 +228,44 @@ html:has(.page[data-dark]) {
 .page h1 span {
   display: block;
 }
+/* Small objects set in the line, like words. */
+.page h1 img {
+  display: inline-block;
+  height: 0.92em;
+  width: auto;
+  vertical-align: -0.14em;
+  margin-inline: 0.04em;
+  filter: drop-shadow(0 5px 6px #0004);
+  animation: land 0.9s var(--spring) 0.25s backwards;
+  transition:
+    rotate 0.5s var(--spring),
+    scale 0.5s var(--spring);
+}
+.page h1 span img {
+  animation-delay: 0.45s;
+}
+.page h1 img:hover {
+  rotate: -10deg;
+  scale: 1.12;
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateY(-0.6em) rotate(-24deg) scale(0.6);
+  }
+}
 .page .hero-words p {
   font-size: 20px;
   font-weight: 500;
-  max-width: 62ch;
+  max-width: 68ch;
   margin-block: 20px 24px;
+  color: #2d434b;
+  white-space: pre-line;
+  transition: color 0.6s;
+}
+
+.page .hero[data-place="chat"] .hero-words > p {
+  color: #ffffffcc;
 }
 
 /* Tactile controls */
@@ -192,7 +296,7 @@ html:has(.page[data-dark]) {
 /* The tour. Both windows share one place, so the component can stay still. */
 .page .demo {
   position: relative;
-  width: min(800px, 100% - 32px);
+  width: min(960px, 100% - 32px);
   margin: 28px auto 0;
 }
 .tour-bar {
@@ -213,9 +317,10 @@ html:has(.page[data-dark]) {
 .tour-steps button {
   width: 100%;
   height: 100%;
-  min-height: 52px;
-  padding: 8px 10px 10px;
+  min-height: 44px;
+  padding: 6px 10px 8px;
   border-radius: 11px;
+  white-space: nowrap;
   font-size: 15px;
   font-weight: 500;
   line-height: 1.2;
@@ -294,7 +399,6 @@ html:has(.page[data-dark]) {
 .window {
   grid-area: 1 / 1;
   border-radius: 20px;
-  min-height: 512px;
   display: flex;
   flex-direction: column;
   box-shadow:
@@ -373,12 +477,12 @@ html:has(.page[data-dark]) {
     transform 0.5s var(--spring);
 }
 .slot {
-  width: min(460px, 100%);
+  width: min(760px, 100%);
   margin-inline: auto;
 }
 .replies {
-  width: min(460px, 100%);
-  margin: 20px auto;
+  width: min(760px, 100%);
+  margin: 10px auto;
 }
 .replies div {
   display: grid;
@@ -398,7 +502,7 @@ html:has(.page[data-dark]) {
 }
 /* A new chat starts with the box near the top; it moves down once the question is sent. */
 .window-chat[data-new] .composer {
-  transform: translateY(-326px);
+  transform: translateY(calc(-1 * var(--slot) - 40px));
 }
 .window-chat[data-active] .composer {
   transition: transform 0.6s var(--glide);
@@ -409,6 +513,47 @@ html:has(.page[data-dark]) {
   border-right: 2px solid #ff8b70;
   padding-right: 2px;
 }
+/* The balloon drifts across the sky as the component changes places. */
+.traveller {
+  position: absolute;
+  z-index: 1;
+  top: 232px;
+  left: 5vw;
+  width: clamp(110px, 11.5vw, 180px);
+  pointer-events: none;
+  transition: translate 1.9s cubic-bezier(0.45, 0.05, 0.2, 1);
+}
+.traveller img {
+  width: 100%;
+  filter: drop-shadow(0 18px 16px #0004);
+  animation: float 6s ease-in-out infinite alternate;
+}
+.hero[data-place="chat"] .traveller {
+  translate: calc(90vw - 24px - 100%) 0;
+  animation: drift-there 1.9s;
+}
+.hero[data-place="app"] .traveller {
+  animation: drift-back 1.9s;
+}
+@keyframes float {
+  from {
+    transform: translateY(-7px) rotate(-1.5deg);
+  }
+  to {
+    transform: translateY(9px) rotate(2deg);
+  }
+}
+@keyframes drift-there {
+  50% {
+    transform: translateY(-46px) rotate(9deg);
+  }
+}
+@keyframes drift-back {
+  50% {
+    transform: translateY(-46px) rotate(-9deg);
+  }
+}
+/* The suitcase, in case it comes back. It stood on the window's corner, inside .demo.
 .traveller {
   position: absolute;
   z-index: 4;
@@ -442,6 +587,7 @@ html:has(.page[data-dark]) {
     transform: translateY(0) rotate(5deg);
   }
 }
+*/
 .page .note {
   color: var(--soft);
   font-size: 16px;
@@ -496,7 +642,7 @@ html:has(.page[data-dark]) {
 .page .code {
   font-size: 14.5px;
   line-height: 1.75;
-  max-height: 520px;
+  max-height: 600px;
   padding-bottom: 20px;
 }
 .page .line {
@@ -512,12 +658,12 @@ html:has(.page[data-dark]) {
   color: var(--word);
 }
 
-/* A small drawing of the orders screen */
+/* A small drawing of the seat picker */
 .card {
   background: #2b2628;
   color: #f4efec;
   border-radius: 18px;
-  padding: 20px;
+  padding: 26px 20px 20px;
   display: grid;
   gap: 16px;
   text-align: left;
@@ -526,25 +672,57 @@ html:has(.page[data-dark]) {
     color 0.5s,
     border-radius 0.5s;
 }
+.card-map {
+  display: grid;
+  gap: 8px;
+}
+.card-map div {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.card-map button {
+  --fill: #46a3ae;
+  flex: 0 1 34px;
+  min-width: 0;
+  padding: 0;
+  transition: scale 0.35s var(--spring);
+}
+.card-map svg {
+  display: block;
+  width: 100%;
+}
+.card-map :is(rect, path) {
+  fill: var(--fill);
+  transition: fill 0.3s;
+}
+.card-map path {
+  fill: color-mix(in oklab, var(--fill) 70%, #06181d);
+}
+.card-map button:enabled:hover {
+  scale: 1.15;
+}
+.card-map button:disabled {
+  --fill: #575053;
+}
+.card-map button[aria-pressed="true"] {
+  --fill: #e8553b;
+}
 .card p {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  min-height: 28px;
-}
-.card p span {
-  font-size: 16px;
-  color: #c4b9b5;
+  min-height: 32px;
 }
 .card b {
   font-weight: 600;
 }
-.card-total b {
-  font-size: 30px;
+.card b:last-child {
+  font-size: 26px;
   letter-spacing: -0.03em;
   line-height: 1.1;
 }
-.card button {
+.card-main {
   min-height: 46px;
   border-radius: 11px;
   background: linear-gradient(#e8553b, #c33a20);
@@ -553,33 +731,33 @@ html:has(.page[data-dark]) {
   font-size: 16px;
   box-shadow: inset 0 1px #ffffff59;
 }
-.card button:hover {
+.card-main:hover {
   background: linear-gradient(#ee644b, #cf4126);
 }
-.card button:disabled {
+.card-main:disabled {
   background: #453d40;
   color: #d9cfcb;
   box-shadow: none;
   cursor: default;
 }
-.card[data-empty] p :is(b, span) {
-  display: block;
+.card[data-empty] .card-map button {
+  --fill: #8a8486;
+  opacity: 0.35;
+}
+.card[data-empty] p b {
   height: 18px;
-  width: 42%;
+  width: 34%;
   border-radius: 6px;
   background: #8885;
 }
-.card[data-empty] p span {
-  width: 22%;
+.card[data-empty] p b:last-child {
+  width: 20%;
 }
 .card[data-plain] {
   background: #fff;
   color: #000;
   border-radius: 0;
   font-family: "Times New Roman", serif;
-}
-.card[data-plain] p span {
-  color: #333;
 }
 .card[data-plain] button {
   background: #e6e6e6;
@@ -588,6 +766,12 @@ html:has(.page[data-dark]) {
   box-shadow: inset 0 0 0 1px #777;
   font-family: "Times New Roman", serif;
   font-weight: 400;
+}
+.card[data-plain] .card-map button[aria-pressed="true"] {
+  background: #06c;
+}
+.card[data-plain] .card-map svg {
+  visibility: hidden;
 }
 .hint {
   font-size: 16px;
@@ -945,50 +1129,201 @@ html:has(.page[data-dark]) {
   color: var(--accent);
 }
 
-/* Compatibility */
-.page .compat {
+/* Will it work: tick what you use, read the answer */
+.page #works .lead {
+  max-width: 60ch;
+}
+.fit {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
-  gap: 80px;
-  margin-top: 44px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  margin-top: 40px;
 }
-.compat .choice {
-  columns: 2;
-  column-gap: 12px;
+.fit > div {
+  min-width: 0;
 }
-.compat label {
-  display: block;
-  break-inside: avoid;
-  padding-bottom: 4px;
+.fit-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
 }
-.page .compat .choice span {
-  font-size: 20px;
+.fit-presets button {
+  min-height: 44px;
+  padding-inline: 16px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--soft);
 }
-.page .verdict {
+.fit-presets button:hover {
   background: var(--panel);
-  border-radius: 26px;
-  padding: 34px;
-  min-height: 290px;
+}
+.fit-presets button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.fit-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.fit-tiles label:last-child {
+  grid-column: 1 / -1;
+}
+.fit-tiles label > span {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px 1fr 26px;
+  align-items: center;
+  column-gap: 14px;
+  height: 100%;
+  padding: 13px 14px 13px 16px;
+  border-radius: 16px;
+  background: var(--panel);
+  cursor: pointer;
+  transition:
+    box-shadow 0.2s,
+    background-color 0.2s,
+    scale 0.3s var(--spring);
+}
+.fit-tiles label:hover > span {
+  background: var(--line);
+}
+.fit-tiles label:active > span {
+  scale: 0.97;
+}
+.fit-tiles svg {
+  grid-row: 1 / 3;
+  width: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.6;
+  transition:
+    opacity 0.2s,
+    rotate 0.5s var(--spring);
+}
+.fit-tiles b {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.fit-tiles small {
+  grid-column: 2;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+.fit-tiles i {
+  grid-area: 1 / 3 / 3 / 4;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 2px var(--track);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font:
+    600 17px / 1 "Instrument Sans",
+    sans-serif;
+}
+.fit-tiles input:checked + span {
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--mark);
+}
+.fit-tiles input:checked + span svg {
+  opacity: 1;
+  rotate: -6deg;
+}
+.fit-tiles input:checked + span i {
+  background: var(--mark);
+  box-shadow: none;
+  animation: fresh 0.35s var(--spring);
+}
+.fit-tiles input:checked + span i::before {
+  content: "✓";
+}
+.fit-tiles [data-kind="works"],
+.fit-tiles [data-kind="add"] {
+  --mark: #1d7a57;
+}
+.fit-tiles [data-kind="add"] input:checked + span i::before {
+  content: "+";
+}
+.fit-tiles [data-kind="careful"] {
+  --mark: #a86a08;
+}
+.fit-tiles [data-kind="careful"] input:checked + span i::before {
+  content: "!";
+}
+.fit-tiles [data-kind="no"] {
+  --mark: #c33a20;
+}
+.fit-tiles [data-kind="no"] input:checked + span i::before {
+  content: "×";
+}
+.fit-result {
+  --soft: #a89d99;
+  --string: #9ad6b4;
+  --word: #ff9f87;
   display: flex;
   flex-direction: column;
+  background: #1d1a1c;
+  color: #f4efec;
+  border-radius: 26px;
+  overflow: hidden;
 }
-.page .verdict-result {
-  font-size: clamp(38px, 4.4vw, 58px);
+.fit-result > div {
+  padding: 30px 30px 22px;
+}
+.fit-answer {
+  font-size: clamp(32px, 3.5vw, 46px);
   font-weight: 500;
   letter-spacing: -0.04em;
-  line-height: 1.05;
-  margin-top: 6px;
+  line-height: 1.1;
+  color: #8bd4b0;
 }
-.page [data-verdict="works"] .verdict-result {
-  color: var(--good);
+[data-answer="careful"] .fit-answer {
+  color: #f2c14e;
 }
-.page [data-verdict="no"] .verdict-result {
-  color: var(--accent);
+[data-answer="no"] .fit-answer {
+  color: #ff8b70;
 }
-.page .verdict p:last-child {
-  font-size: 20px;
-  line-height: 1.45;
-  margin-top: auto;
+.fit-note {
+  margin-top: 12px;
+  min-height: 3.1em;
+  color: #d9cfcb;
+}
+.fit-note b {
+  color: #fff;
+  font-weight: 600;
+}
+.page .fit-result .code {
+  flex: 1 1 340px;
+  max-height: none;
+  height: 380px;
+  font-size: 14px;
+  line-height: 1.65;
+  background: #151214;
+  padding-block: 20px;
+  transition: opacity 0.3s;
+}
+.fit-result[data-answer="no"] .code {
+  opacity: 0.35;
+}
+.fit .line[data-added] {
+  background: #8bd4b024;
+  box-shadow: inset 3px 0 #8bd4b0;
+  animation: line-in 0.45s var(--glide);
+}
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
 }
 
 /* Security, at dusk */
@@ -1026,6 +1361,7 @@ html:has(.page[data-dark]) {
 }
 .knows {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .knows > div {
@@ -1136,19 +1472,6 @@ html:has(.page[data-dark]) {
   margin: 0;
 }
 
-@media (max-width: 1080px) {
-  .traveller {
-    width: 150px;
-    left: -10px;
-    bottom: -56px;
-  }
-  .hero[data-place="chat"] .traveller {
-    translate: calc(min(800px, 100vw - 56px) - 130px) 0;
-  }
-  .page .hero {
-    padding-bottom: 90px;
-  }
-}
 @media (max-width: 820px) {
   .page {
     padding: 8px 8px 0;
@@ -1158,14 +1481,30 @@ html:has(.page[data-dark]) {
   .page .close {
     border-radius: 22px;
   }
-  .page .nav nav a:not(:last-of-type) {
+  .page .nav nav a:nth-of-type(-n + 3) {
     display: none;
   }
+  .page .nav {
+    top: 16px;
+    width: calc(100% - 44px);
+  }
+  .page .nav[data-past] {
+    top: 8px;
+    width: calc(100% - 16px);
+    padding-left: 14px;
+  }
+  .page .nav nav {
+    gap: 18px;
+  }
+  .page .nav .nav-start {
+    padding-inline: 14px;
+  }
   .page .hero-words {
-    padding-top: 34px;
+    padding-top: 100px;
   }
   .page .hero-words p {
     font-size: 18px;
+    white-space: normal;
   }
   .page .install {
     width: 100%;
@@ -1199,12 +1538,6 @@ html:has(.page[data-dark]) {
   .tour-toggle {
     min-width: 88px;
   }
-  .window {
-    min-height: 532px;
-  }
-  .window-chat[data-new] .composer {
-    transform: translateY(-342px);
-  }
   .rules code {
     font-size: 12px;
   }
@@ -1217,17 +1550,15 @@ html:has(.page[data-dark]) {
     font-size: 14px;
   }
   .traveller {
-    width: 104px;
-    bottom: -66px;
-  }
-  .hero[data-place="chat"] .traveller {
-    translate: calc(100vw - 122px) 0;
+    top: auto;
+    bottom: 14px;
+    width: 84px;
   }
   .versus,
   .gaps,
   .setup,
   .rules,
-  .page .compat,
+  .fit,
   .dusk-body,
   .page footer {
     grid-template-columns: minmax(0, 1fr);
@@ -1266,13 +1597,46 @@ html:has(.page[data-dark]) {
   .page .code {
     font-size: 13px;
   }
-  .page .compat .choice span {
-    font-size: 17px;
-    padding: 11px 12px;
+  .fit-tiles label > span {
+    column-gap: 10px;
+    padding: 11px 10px 11px 12px;
+    grid-template-columns: 22px 1fr;
   }
-  .page .verdict {
-    min-height: 240px;
-    padding: 26px;
+  .fit-tiles input:not(:checked) + span i {
+    display: none;
+  }
+  .fit-tiles svg,
+  .fit-tiles i {
+    width: 22px;
+  }
+  /* The tick takes the icon's place, so the name keeps its room. */
+  .fit-tiles i {
+    grid-area: 1 / 1 / 3 / 2;
+    height: 22px;
+  }
+  .fit-tiles input:checked + span svg {
+    visibility: hidden;
+  }
+  .fit-tiles svg {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .fit-tiles :is(b, small) {
+    grid-column: 2;
+  }
+  .fit-tiles b {
+    font-size: 16px;
+  }
+  .fit-tiles small {
+    font-size: 14px;
+  }
+  .fit-presets button {
+    padding-inline: 12px;
+  }
+  .fit-result > div {
+    padding: 24px 20px 16px;
+  }
+  .page .hero {
+    padding-bottom: 160px;
   }
   .page .close {
     padding-bottom: 180px;

@@ -1,5 +1,12 @@
 // Clicks through the component's real buttons with a visible pointer, so the tour shows the real thing.
-const SCRIPTS = { refund: ["Keyboard", "Refund order", "Confirm refund"], back: ["All orders"] };
+// It looks at two seats first, so the view from each one shows.
+const SCRIPT = [
+  { look: "Row H, seat 2" },
+  { look: "Row A, seat 4" },
+  { press: "Row D, seat 5" },
+  { press: "Row D, seat 6" },
+  { press: "Book 2 seats" },
+];
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let run = 0;
@@ -22,21 +29,24 @@ export function stop() {
 
 async function find(text: string) {
   for (let tries = 0; tries < 40; tries++) {
-    const found = [...document.querySelectorAll<HTMLElement>("a, button")].find((el) => el.textContent?.includes(text));
+    const found = [...document.querySelectorAll<HTMLElement>("button:not([data-state='loading'])")].find((el) =>
+      (el.ariaLabel ?? el.textContent ?? "").startsWith(text),
+    );
     if (found) return found;
     await wait(50);
   }
 }
 
-export async function play(what: keyof typeof SCRIPTS, calm: boolean) {
+export async function play(calm: boolean) {
   stop();
   const mine = run;
   playing = true;
-  for (const text of SCRIPTS[what]) {
-    const target = await find(text);
+  for (const { look, press } of SCRIPT) {
+    if (calm && look) continue;
+    const target = await find(press ?? look ?? "");
     if (mine !== run) return;
     if (!target) break;
-    if (!calm && what === "refund") {
+    if (!calm) {
       if (!pointer) {
         pointer = document.createElement("div");
         pointer.className = "pointer";
@@ -45,15 +55,19 @@ export async function play(what: keyof typeof SCRIPTS, calm: boolean) {
       }
       const box = target.getBoundingClientRect();
       pointer.style.translate = `${box.left + box.width * 0.6}px ${box.top + box.height * 0.6}px`;
-      await wait(850);
+      await wait(750);
       if (mine !== run) return;
+      target.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+      await wait(look ? 800 : 120);
+      if (mine !== run) return;
+      if (look) continue;
       pointer.dataset.press = "";
-      await wait(160);
+      await wait(150);
       delete pointer?.dataset.press;
       if (mine !== run) return;
     }
     target.click();
-    if (!calm) await wait(650);
+    if (!calm) await wait(450);
     if (mine !== run) return;
   }
   // Lets the last answer arrive before a person's clicks may move focus again.

@@ -4,7 +4,7 @@ import { INSTALL } from "../content.js";
 const TOKEN =
   /(?<comment>\/\/.*$)|(?<string>"[^"]*"|`[^`]*`)|(?<word>\b(?:import|from|export|default|const|return|function|new|async|await|type|true|false)\b)/g;
 
-function paint(line: string): ReactNode[] {
+export function paint(line: string): ReactNode[] {
   const out: ReactNode[] = [];
   let at = 0;
   for (const match of line.matchAll(TOKEN)) {

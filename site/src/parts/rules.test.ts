@@ -16,6 +16,6 @@ test("a request reaches the API only when its own rule is on", () => {
   }
 });
 
-test("reading orders does not allow deleting them", () => {
-  expect(reaches([by("see")], by("delete"))).toBe(false);
+test("seeing the seats does not allow cancelling a booking", () => {
+  expect(reaches([by("see")], by("cancel"))).toBe(false);
 });

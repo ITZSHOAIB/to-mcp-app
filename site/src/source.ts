@@ -1,4 +1,4 @@
-// Finds the parts of the example's source the page shows, so the samples cannot drift from it.
+// Finds the parts of the seat picker's setup the page shows, so the samples cannot drift from it.
 
 /** The lines from the first one starting with `from` to the next one starting with `to`. */
 export function between(source: string, from: string, to: string): string {
