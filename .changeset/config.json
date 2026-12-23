@@ -4,6 +4,7 @@
     "@changesets/changelog-github",
     { "repo": "ITZSHOAIB/to-mcp-app" }
   ],
+  "format": false,
   "commit": false,
   "fixed": [],
   "linked": [],
