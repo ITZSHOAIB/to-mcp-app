@@ -21,7 +21,7 @@ function View({ app: { component: Component, config }, bridge }: { app: AppDefin
   const [actionError, setActionError] = useState<string | null>(null);
   const { app: host, error } = useApp({
     appInfo: { name: config.name, version: "0.0.0" },
-    capabilities: {},
+    capabilities: config.displayModes ? { availableDisplayModes: config.displayModes } : {},
     onAppCreated: (created) => {
       created.ontoolresult = (result) => {
         try {

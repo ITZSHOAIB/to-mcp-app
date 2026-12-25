@@ -8,8 +8,8 @@ beforeAll(async () => {
 });
 afterAll(() => host?.close());
 
-async function open(app = "panel") {
-  const opened = await openApp(host, "host", app, {});
+async function open(fixture = "host", app = "panel") {
+  const opened = await openApp(host, fixture, app, {});
   await opened.view.getByRole("heading", { name: "Panel" }).waitFor({ timeout: 10_000 });
   return { ...opened, requests: () => opened.page.evaluate(() => window.requests) };
 }
@@ -25,4 +25,16 @@ it("carries the component's display mode, link and download requests to the host
   const { view, requests } = await open();
   for (const name of ["Full screen", "Docs", "Download"]) await view.getByRole("button", { name }).click();
   await expect.poll(requests).toEqual(["display fullscreen", "link https://example.com/docs", "download 1"]);
+});
+
+const capabilities = (page: import("playwright").Page) => page.evaluate(() => window.viewCapabilities());
+
+it("declares no display modes for an app that lists none", async () => {
+  const { page } = await open();
+  expect(await capabilities(page)).toEqual({});
+});
+
+it("declares the display modes the app config lists", async () => {
+  const { page } = await open("display-modes", "wide_panel");
+  expect(await capabilities(page)).toEqual({ availableDisplayModes: ["inline", "fullscreen", "pip"] });
 });
