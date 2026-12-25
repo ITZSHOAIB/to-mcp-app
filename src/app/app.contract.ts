@@ -81,7 +81,7 @@ export type ConversationUpdate = { context: string; message?: string } | { conte
 
 /**
  * What an action's callback rejects with. `refused`: the host or the server answered with an error, which is the
- * message. `failed`: the call did not get through, so it may or may not have run.
+ * message. `failed`: no answer came back, or the call could not be made; it may have run.
  */
 export class ActionError extends Error {
   override readonly name = "ActionError";

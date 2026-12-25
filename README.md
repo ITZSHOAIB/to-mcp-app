@@ -248,12 +248,16 @@ orders: {
 },
 ```
 
+Most components fetch their own data and don't need `tool` actions: give them [bridge routes](#network-bridge) instead.
+
 ### Failed actions
 
 A callback resolves when its action worked. When it did not, it rejects with an `ActionError` (exported by `to-mcp-app`) whose `reason` is:
 
 - `refused`: the host or your server answered with an error, which is the `message`.
-- `failed`: the call did not get through, so it may or may not have run.
+- `failed`: no answer came back, or the call could not be made. It may have run.
+
+Where React awaits the callback itself (`<form action={onAddNote}>`, or inside `startTransition`), catch the rejection yourself: React sends it to the nearest error boundary, and without one the View goes blank.
 
 The View also shows the error above your component. A component that shows its own sets `actionErrors: false` in the app config:
 
@@ -264,8 +268,6 @@ try {
   setMessage(error instanceof Error ? error.message : "Could not add the note.");
 }
 ```
-
-Most components fetch their own data and don't need `tool` actions: give them [bridge routes](#network-bridge) instead.
 
 ## Network bridge
 

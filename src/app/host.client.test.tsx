@@ -13,7 +13,14 @@ it("is null outside a View, so a component still works in its own app", () => {
 // The shape a UI library may type its host by, without depending on the SDK. Checked by `typecheck`.
 type Mode = "inline" | "pip" | "fullscreen";
 type HostShape = {
-  getHostContext(): { displayMode?: string; availableDisplayModes?: readonly string[] } | undefined;
+  getHostContext():
+    | {
+        displayMode?: string;
+        availableDisplayModes?: readonly string[];
+        deviceCapabilities?: { touch?: boolean };
+        safeAreaInsets?: { top?: number; right?: number; bottom?: number; left?: number };
+      }
+    | undefined;
   addEventListener(event: "hostcontextchanged", handler: (params: unknown) => void): void;
   removeEventListener(event: "hostcontextchanged", handler: (params: unknown) => void): void;
   requestDisplayMode(params: { mode: Mode }): Promise<{ mode: string }>;
