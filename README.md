@@ -355,7 +355,7 @@ orders: {
   open: /* … */,
   forward: /* … */,
   securitySchemes: {
-    open: [{ type: "noauth" }, { type: "oauth2", scopes: ["orders:read"] }],
+    open: [{ type: "oauth2", scopes: ["orders:read"] }],
     actions: { onAddNote: [{ type: "oauth2", scopes: ["orders:write"] }] },
     bridge: [{ type: "oauth2", scopes: ["orders:read"] }],
   },
@@ -364,23 +364,28 @@ orders: {
 
 Declaring enforces nothing: check the token in your code. How you then ask for sign-in depends on the host.
 
-**ChatGPT** reads a challenge from the tool result. Throw `AuthRequired` from `open`, an action, `getUserId`, `allow` or `forward`:
+**ChatGPT** reads a challenge from the tool result. Throw `AuthRequired` and the library puts it there. With a `getUserId` hook, throw it from the hook: it runs before every handler, and a call it names no user for is refused before `open` or an action could ask.
 
 ```ts
-import { AuthRequired } from "to-mcp-app/server";
+import { AuthRequired, registerApps } from "to-mcp-app/server";
 
-open: async (args, ctx) => {
-  if (!ctx.authInfo) {
+registerApps(server, {
+  dir: "dist/mcp",
+  getUserId: (authInfo) => {
+    const user = authInfo?.extra?.sub;
+    if (typeof user === "string") return user;
     throw new AuthRequired({
       resourceMetadata: "https://shop.example.com/.well-known/oauth-protected-resource",
       description: "Sign in to see your orders.",
     });
-  }
-  // …
-},
+  },
+  apps: { /* … */ },
+});
 ```
 
-Pass `error: "insufficient_scope"` and `scope` when a signed-in user needs more. Serve the protected resource metadata at that URL: ChatGPT shows its sign-in only when the metadata, the tool's `securitySchemes` and the challenge are all there ([OpenAI's guide](https://developers.openai.com/apps-sdk/build/auth)).
+The hook covers every tool, so a server that has one offers no anonymous tools. To mix them, leave the hook out, list `{ type: "noauth" }` on the open ones, and check the user in each handler that needs one, throwing `AuthRequired` there (`open`, an action, `allow` or `forward`).
+
+Pass `error: "insufficient_scope"` and `scope` when a signed-in user needs more. Serve the protected resource metadata at that URL: ChatGPT shows its sign-in only when the metadata, the tool's `securitySchemes` and the challenge are all there ([OpenAI's guide](https://developers.openai.com/apps-sdk/build/auth)). Whether it also does so for a call your View made (an action or a bridged request) has not been checked.
 
 **Claude** ignores that challenge. It starts sign-in only from the HTTP response: `401` with `WWW-Authenticate: Bearer resource_metadata="…"`, or `403` with `error="insufficient_scope"` for more scopes ([Claude's guide](https://claude.com/docs/connectors/building/lazy-authentication)). Send it from your HTTP server, before the MCP SDK runs the tool. An app's tools are named `<app>`, `<app>__<prop>` for each action and `<app>__fetch` for the bridge.
 
