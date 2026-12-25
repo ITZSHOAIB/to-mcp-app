@@ -50,6 +50,11 @@ export type AppConfig<P, D, A extends string = string, I extends ZodObject = Zod
    * app that lists them. The component asks for one with `useHost()?.requestDisplayMode({ mode })`.
    */
   displayModes?: DisplayMode[];
+  /**
+   * `false` hides the View's own message about a failed action, for a component that shows its own: an action's
+   * callback rejects with an `ActionError` when it did not work.
+   */
+  actionErrors?: false;
   /** `false` keeps the component's own styles: no host theme, shadcn variables or host fonts. */
   theme?: false;
 };
@@ -73,6 +78,21 @@ export type ToolAction = {
 export type ConversationAction = (...callbackArgs: any[]) => ConversationUpdate;
 
 export type ConversationUpdate = { context: string; message?: string } | { context?: string; message: string };
+
+/**
+ * What an action's callback rejects with. `refused`: the host or the server answered with an error, which is the
+ * message. `failed`: the call did not get through, so it may or may not have run.
+ */
+export class ActionError extends Error {
+  override readonly name = "ActionError";
+  constructor(
+    message: string,
+    readonly reason: "refused" | "failed",
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
+}
 
 export function isToolAction(action: unknown): action is ToolAction {
   return typeof action === "object" && action !== null && "tool" in action;
