@@ -106,14 +106,17 @@ function View({ app: { component: Component, config }, bridge }: { app: AppDefin
 
 /**
  * A JSON-RPC error answer has a numeric code; a timeout or a lost connection does not. A `DOMException` has one too,
- * but it comes from this side: a message that could not be posted.
+ * but it comes from this side: a message that could not be posted. It may belong to the parent frame's realm, where
+ * `instanceof` misses it.
  */
 function actionFailure(thrown: unknown): ActionError {
   if (thrown instanceof ActionError) return thrown;
   const { message, code } = (thrown ?? {}) as { message?: string; code?: unknown };
   return new ActionError(
     message ?? String(thrown),
-    typeof code === "number" && !(thrown instanceof DOMException) ? "refused" : "failed",
+    typeof code === "number" && Object.prototype.toString.call(thrown) !== "[object DOMException]"
+      ? "refused"
+      : "failed",
     { cause: thrown },
   );
 }
