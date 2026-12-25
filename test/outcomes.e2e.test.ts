@@ -9,12 +9,18 @@ beforeAll(async () => {
 afterAll(() => host?.close());
 
 async function open(fixture = "outcomes") {
-  const opened = await openApp(host, fixture, "form", {}, {
-    onSave: (args) => {
-      if (args.text === "bad") throw new Error("that text is not allowed");
-      return {};
+  const opened = await openApp(
+    host,
+    fixture,
+    "form",
+    {},
+    {
+      onSave: (args) => {
+        if (args.text === "bad") throw new Error("that text is not allowed");
+        return {};
+      },
     },
-  });
+  );
   await opened.view.getByRole("heading", { name: "Form" }).waitFor({ timeout: 10_000 });
   const click = async (name: string, outcome: string | RegExp) => {
     await opened.view.getByRole("button", { name }).click();

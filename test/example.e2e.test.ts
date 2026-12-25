@@ -260,3 +260,23 @@ it("runs as a real server that lists its tools over HTTP", async () => {
     server.kill();
   }
 });
+
+it("goes full screen and back through the host", async () => {
+  const { page, view } = await openOrders();
+  const requests = () => page.evaluate(() => window.requests);
+  await view.getByRole("button", { name: "Full screen", exact: true }).click();
+  await view.getByRole("button", { name: "Exit full screen" }).click();
+  await view.getByRole("button", { name: "Full screen", exact: true }).waitFor({ timeout: 10_000 });
+  await expect.poll(requests).toEqual(["display fullscreen", "display inline"]);
+});
+
+it("shows its own message, and only that one, when asking about an order fails", async () => {
+  const { page, view } = await openOrders();
+  await page.evaluate(() => {
+    window.failContext = true;
+  });
+  await view.getByRole("link", { name: /A-100/ }).click();
+  await view.getByRole("button", { name: "Ask about this order" }).click();
+  await view.getByRole("alert").waitFor({ timeout: 10_000 });
+  expect(await view.getByRole("alert").allTextContents()).toEqual(["Could not ask about this order. Try again."]);
+});

@@ -4,8 +4,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, expectTypeOf, it } from "vitest";
 import { useHost } from "../index.js";
 
+const Probe = () => createElement("p", null, String(useHost()));
+
 it("is null outside a View, so a component still works in its own app", () => {
-  const Probe = () => createElement("p", null, String(useHost()));
   expect(renderToStaticMarkup(createElement(Probe))).toBe("<p>null</p>");
 });
 

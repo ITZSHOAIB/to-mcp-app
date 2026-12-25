@@ -73,8 +73,8 @@ function View({ app: { component: Component, config }, bridge }: { app: AppDefin
         run(prop, async (...callbackArgs) => {
           const result = await host?.callServerTool({ name: tool, arguments: action.args(...callbackArgs) });
           if (result?.isError) {
-          throw new ActionError(textOf(result.content) || "the server refused the call", "refused");
-        }
+            throw new ActionError(textOf(result.content) || "the server refused the call", "refused");
+          }
           setProps((current) => ({ ...current, ...(result?.structuredContent as object | undefined) }));
         }),
       ] as const;

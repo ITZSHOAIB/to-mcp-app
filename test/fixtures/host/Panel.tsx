@@ -16,9 +16,7 @@ export function Panel({ title }: { title: string }) {
   return (
     <section>
       <h1>{title}</h1>
-      <output>
-        {[context?.theme, context?.locale, context?.displayMode, context?.safeAreaInsets?.top].join(" ")}
-      </output>
+      <output>{[context?.theme, context?.locale, context?.displayMode, context?.safeAreaInsets?.top].join(" ")}</output>
       <button type="button" onClick={() => void host?.requestDisplayMode({ mode: "fullscreen" })}>
         Full screen
       </button>
