@@ -111,7 +111,11 @@ function View({ app: { component: Component, config }, bridge }: { app: AppDefin
 function actionFailure(thrown: unknown): ActionError {
   if (thrown instanceof ActionError) return thrown;
   const { message, code } = (thrown ?? {}) as { message?: string; code?: unknown };
-  return new ActionError(message ?? String(thrown), typeof code === "number" && !(thrown instanceof DOMException) ? "refused" : "failed", { cause: thrown });
+  return new ActionError(
+    message ?? String(thrown),
+    typeof code === "number" && !(thrown instanceof DOMException) ? "refused" : "failed",
+    { cause: thrown },
+  );
 }
 
 function textOf(content: unknown): string {
