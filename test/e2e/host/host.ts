@@ -22,6 +22,8 @@ declare global {
     conversation: { kind: "context" | "message"; text: string }[];
     /** Set by a test to make the next model context updates fail. */
     failContext?: boolean;
+    /** Set by a test to make the host refuse the next messages. */
+    refuseMessages?: boolean;
     /** What the View asked the host to do, in order. */
     requests: string[];
     /** The capabilities the View declared when it connected. */
@@ -83,6 +85,7 @@ window.showApp = async ({ src, srcdoc }, result) => {
     return {};
   };
   bridge.onmessage = async (params) => {
+    if (window.refuseMessages) return { isError: true };
     window.conversation.push({ kind: "message", text: textOf(params.content) });
     return {};
   };

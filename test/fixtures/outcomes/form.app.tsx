@@ -11,9 +11,11 @@ export default toMcpApp(Form, {
       tool: { input: z.object({ text: z.string() }) },
       args: (text: string) => {
         if (text === "broken") throw new Error("these arguments cannot be built");
-        return { text };
+        // postMessage cannot clone a function, so this call never leaves the View.
+        return text === "unsendable" ? { text, reply: () => text } : { text };
       },
     },
     onTell: (text: string) => ({ context: text }),
+    onSay: (text: string) => ({ message: text }),
   },
 });

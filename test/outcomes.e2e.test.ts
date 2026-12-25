@@ -53,6 +53,19 @@ it("rejects it as failed when the call never left the View", async () => {
   await click("Save broken", "failed: these arguments cannot be built");
 });
 
+it("rejects it as refused when the host refuses the message", async () => {
+  const { page, click } = await open();
+  await page.evaluate(() => {
+    window.refuseMessages = true;
+  });
+  await click("Say", /^refused: the host refused the message/);
+});
+
+it("rejects it as failed when the call cannot be posted to the host", async () => {
+  const { click } = await open();
+  await click("Save unsendable", /^failed:/);
+});
+
 it("leaves the error to the component with actionErrors: false", async () => {
   const { view, click } = await open("own-errors");
   await click("Save bad", /^refused:/);
