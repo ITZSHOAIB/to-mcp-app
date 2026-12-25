@@ -22,11 +22,19 @@ declare global {
     conversation: { kind: "context" | "message"; text: string }[];
     /** Set by a test to make the next model context updates fail. */
     failContext?: boolean;
+    /** What the View asked the host to do, in order. */
+    requests: string[];
+    /** The capabilities the View declared when it connected. */
+    viewCapabilities(): unknown;
   }
 }
 
 const contextFor = (theme: Theme): McpUiHostContext => ({
   theme,
+  locale: "en-GB",
+  displayMode: "inline",
+  availableDisplayModes: ["inline", "fullscreen"],
+  safeAreaInsets: { top: 8, right: 0, bottom: 0, left: 0 },
   styles: {
     variables: {
       "--color-background-primary": HOST_COLORS[theme].background,
@@ -37,6 +45,8 @@ const contextFor = (theme: Theme): McpUiHostContext => ({
 
 let bridge: AppBridge | undefined;
 window.conversation = [];
+window.requests = [];
+window.viewCapabilities = () => bridge?.getAppCapabilities();
 
 const textOf = (content: { type: string; text?: string }[] = []) =>
   content.map((block) => (block.type === "text" ? block.text : "")).join("");
@@ -74,6 +84,19 @@ window.showApp = async ({ src, srcdoc }, result) => {
   };
   bridge.onmessage = async (params) => {
     window.conversation.push({ kind: "message", text: textOf(params.content) });
+    return {};
+  };
+  bridge.onrequestdisplaymode = async ({ mode }) => {
+    window.requests.push(`display ${mode}`);
+    bridge?.setHostContext({ ...contextFor("light"), displayMode: mode });
+    return { mode };
+  };
+  bridge.onopenlink = async ({ url }) => {
+    window.requests.push(`link ${url}`);
+    return {};
+  };
+  bridge.ondownloadfile = async ({ contents }) => {
+    window.requests.push(`download ${contents.length}`);
     return {};
   };
   await bridge.connect(new PostMessageTransport(view, view));

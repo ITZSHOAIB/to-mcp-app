@@ -7,6 +7,7 @@ import type { Bridge } from "../bridge/bridge.client.js";
 import { actionToolName } from "../manifest/manifest.contract.js";
 import { useHostTheme } from "../theme/theme.client.js";
 import { type AppDefinition, isToolAction } from "./app.contract.js";
+import { HostContext } from "./host.client.js";
 
 /** `bridge` comes from the entry of an app with routes, installed there before the app's modules loaded. */
 export function mountApp(app: AppDefinition, bridge?: Bridge) {
@@ -89,9 +90,11 @@ function View({ app: { component: Component, config }, bridge }: { app: AppDefin
   return (
     <>
       {actionError && <p role="alert">{actionError}</p>}
-      <Wrapper>
-        <Component {...props} {...callbacks} />
-      </Wrapper>
+      <HostContext.Provider value={host}>
+        <Wrapper>
+          <Component {...props} {...callbacks} />
+        </Wrapper>
+      </HostContext.Provider>
     </>
   );
 }
