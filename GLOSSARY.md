@@ -24,6 +24,10 @@ _Avoid_: client (ambiguous with MCP client), platform
 The sandboxed iframe in which a host runs an app. Same meaning as in the MCP Apps spec.
 _Avoid_: widget, frame
 
+**Sign-in**:
+The host getting the user's permission, with OAuth, to call the server's tools as them. The server runs it; the library stores nothing.
+_Avoid_: login, account linking (except for ChatGPT's screen)
+
 **Action**:
 A callback prop of the component, mapped to an app-only tool call, a model context update or a chat message.
 _Avoid_: handler, event

@@ -21,3 +21,4 @@ export type {
 export type { Limits } from "./bridge/limits.server.js";
 export type { LogEntry, OnLog } from "./bridge/log.server.js";
 export { upstream } from "./bridge/upstream.server.js";
+export { type AuthChallenge, AuthRequired, type SecurityScheme } from "./sign-in/sign-in.server.js";

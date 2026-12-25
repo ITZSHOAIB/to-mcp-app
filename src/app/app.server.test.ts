@@ -5,6 +5,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { sandboxOrigins } from "../direct/direct.server.js";
+import { AuthRequired } from "../sign-in/sign-in.server.js";
 import { type AppHandlers, type RegisterAppsOptions, registerApps } from "./app.server.js";
 
 let dir: string;
@@ -380,4 +381,87 @@ describe("direct fetch", () => {
     warn.mockRestore();
     expect(printed.join("\n")).toContain("Views of https://bare.example.com fetch");
   });
+});
+
+describe("sign-in", () => {
+  const resourceMetadata = "https://mcp.example.com/.well-known/oauth-protected-resource";
+  const needSignIn = () => {
+    throw new AuthRequired({ resourceMetadata, description: "Sign in to see your orders." });
+  };
+  const challenge = `Bearer resource_metadata="${resourceMetadata}", error="invalid_token", error_description="Sign in to see your orders."`;
+  const asksForSignIn = {
+    isError: true,
+    content: [{ type: "text", text: "Sign in to see your orders." }],
+    _meta: { "mcp/www_authenticate": [challenge] },
+  };
+
+  it("declares each tool's securitySchemes, and none where none are given", async () => {
+    const client = await connect({
+      greeting: {
+        ...greeting,
+        securitySchemes: { open: [{ type: "noauth" }, { type: "oauth2", scopes: ["greet"] }] },
+      },
+    });
+    const { tools } = await client.listTools();
+    const meta = (name: string) => tools.find((tool) => tool.name === name)?._meta;
+    expect(meta("greeting")?.securitySchemes).toEqual([{ type: "noauth" }, { type: "oauth2", scopes: ["greet"] }]);
+    expect(meta("greeting")?.ui).toEqual({ resourceUri: "ui://greeting/view.html" });
+    expect(meta("greeting__onRename")).not.toHaveProperty("securitySchemes");
+  });
+
+  it("declares an action's securitySchemes on its tool", async () => {
+    const client = await connect({
+      greeting: { ...greeting, securitySchemes: { actions: { onRename: [{ type: "oauth2" }] } } },
+    });
+    const { tools } = await client.listTools();
+    expect(tools.find((tool) => tool.name === "greeting__onRename")?._meta?.securitySchemes).toEqual([
+      { type: "oauth2" },
+    ]);
+  });
+
+  it.each([
+    ["an action the app does not have", { actions: { onDelete: [{ type: "oauth2" }] } }, /onDelete/],
+    ["the bridge tool of an app without routes", { bridge: [{ type: "oauth2" }] }, /no routes/],
+    ["an empty list", { open: [] }, /empty/],
+  ])("refuses securitySchemes for %s", async (_, securitySchemes, message) => {
+    await expect(connect({ greeting: { ...greeting, securitySchemes: securitySchemes as never } })).rejects.toThrow(
+      message,
+    );
+  });
+
+  it("turns AuthRequired from the open handler into a sign-in challenge", async () => {
+    const client = await connect({ greeting: { ...greeting, open: needSignIn } });
+    expect(await client.callTool({ name: "greeting", arguments: {} })).toMatchObject(asksForSignIn);
+  });
+
+  it("does the same from an action handler and from getUserId", async () => {
+    const byAction = await connect({ greeting: { open, actions: { onRename: needSignIn } } });
+    expect(await byAction.callTool({ name: "greeting__onRename", arguments: { name: "Bo" } })).toMatchObject(
+      asksForSignIn,
+    );
+    const run = vi.fn(open);
+    const byHook = await connect({ greeting: { ...greeting, open: run } }, { getUserId: needSignIn });
+    expect(await byHook.callTool({ name: "greeting", arguments: {} })).toMatchObject(asksForSignIn);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("builds a challenge for missing scopes", () => {
+    const error = new AuthRequired({
+      resourceMetadata,
+      description: "Refunds need more access.",
+      error: "insufficient_scope",
+      scope: "orders:refund",
+    });
+    expect(error.challenge).toBe(
+      `Bearer resource_metadata="${resourceMetadata}", error="insufficient_scope", error_description="Refunds need more access.", scope="orders:refund"`,
+    );
+  });
+
+  it.each(['say "hi"', "back\\slash", "two\r\nlines"])(
+    "refuses %j, which would break out of the challenge",
+    (value) => {
+      expect(() => new AuthRequired({ resourceMetadata, description: value })).toThrow(/quote|challenge/);
+      expect(() => new AuthRequired({ resourceMetadata, description: "x", scope: value })).toThrow(/challenge/);
+    },
+  );
 });

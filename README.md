@@ -323,6 +323,7 @@ An upstream 4xx or 5xx is an ordinary `Response`. When the bridge itself fails, 
 |---|---|
 | `route_denied` | No route matches the method, path and query, a read-only route got a body, a header value cannot be sent, or a binary body is not valid base64 |
 | `not_allowed` | `allow` did not return `true`, or `getUserId` named no user |
+| `auth_required` | `getUserId`, `allow` or `forward` threw `AuthRequired`, see [Sign-in](#sign-in) |
 | `forward_failed` | `forward` threw or returned something other than a `Response` with an HTTP status, or the response body could not be read |
 | `request_too_large` | The request body is over `limits.requestBytes` |
 | `cancelled` | The MCP request was cancelled, as when the component aborted its request |
@@ -342,6 +343,46 @@ An upstream 4xx or 5xx is an ordinary `Response`. When the bridge itself fails, 
 | `userHash` | HMAC-SHA256 of the user id. Missing without `getUserId`, or when the call failed before the user was looked up (`route_denied`, `request_too_large`) |
 
 Paths, params, query values, headers, bodies and tokens are never logged. Set `logSecret` so one user hashes the same across restarts and server instances; without it each process uses its own random key. Whatever `onLog` throws is ignored, and the call does not wait for it. The open tool and actions are not logged.
+
+## Sign-in
+
+Your MCP server runs sign-in with your identity provider; to-mcp-app keeps no tokens and checks none. It helps the host learn when to start it.
+
+Say how each tool may be called, per app:
+
+```ts
+orders: {
+  open: /* … */,
+  forward: /* … */,
+  securitySchemes: {
+    open: [{ type: "noauth" }, { type: "oauth2", scopes: ["orders:read"] }],
+    actions: { onAddNote: [{ type: "oauth2", scopes: ["orders:write"] }] },
+    bridge: [{ type: "oauth2", scopes: ["orders:read"] }],
+  },
+},
+```
+
+Declaring enforces nothing: check the token in your code. How you then ask for sign-in depends on the host.
+
+**ChatGPT** reads a challenge from the tool result. Throw `AuthRequired` from `open`, an action, `getUserId`, `allow` or `forward`:
+
+```ts
+import { AuthRequired } from "to-mcp-app/server";
+
+open: async (args, ctx) => {
+  if (!ctx.authInfo) {
+    throw new AuthRequired({
+      resourceMetadata: "https://shop.example.com/.well-known/oauth-protected-resource",
+      description: "Sign in to see your orders.",
+    });
+  }
+  // …
+},
+```
+
+Pass `error: "insufficient_scope"` and `scope` when a signed-in user needs more. Serve the protected resource metadata at that URL: ChatGPT shows its sign-in only when the metadata, the tool's `securitySchemes` and the challenge are all there ([OpenAI's guide](https://developers.openai.com/apps-sdk/build/auth)).
+
+**Claude** ignores that challenge. It starts sign-in only from the HTTP response: `401` with `WWW-Authenticate: Bearer resource_metadata="…"`, or `403` with `error="insufficient_scope"` for more scopes ([Claude's guide](https://claude.com/docs/connectors/building/lazy-authentication)). Send it from your HTTP server, before the MCP SDK runs the tool. An app's tools are named `<app>`, `<app>__<prop>` for each action and `<app>__fetch` for the bridge.
 
 ## Direct fetch
 
