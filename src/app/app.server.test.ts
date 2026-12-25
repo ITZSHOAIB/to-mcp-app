@@ -457,11 +457,15 @@ describe("sign-in", () => {
     );
   });
 
-  it.each(['say "hi"', "back\\slash", "two\r\nlines"])(
-    "refuses %j, which would break out of the challenge",
-    (value) => {
-      expect(() => new AuthRequired({ resourceMetadata, description: value })).toThrow(/quote|challenge/);
-      expect(() => new AuthRequired({ resourceMetadata, description: "x", scope: value })).toThrow(/challenge/);
-    },
-  );
+  it("keeps a quote, backslash or line break in a description from breaking out of the challenge", () => {
+    const description = 'Sign in to "Shop"\\\r\nerror="x"';
+    const error = new AuthRequired({ resourceMetadata, description });
+    expect(error.message).toBe(description);
+    expect(error.challenge).toContain(`error_description="Sign in to 'Shop'   error='x'"`);
+  });
+
+  it.each(['say "hi"', "back\\slash", "two\r\nlines"])("refuses %j as a scope or a metadata URL", (value) => {
+    expect(() => new AuthRequired({ resourceMetadata, description: "x", scope: value })).toThrow(/challenge/);
+    expect(() => new AuthRequired({ resourceMetadata: value, description: "x" })).toThrow(/challenge/);
+  });
 });
