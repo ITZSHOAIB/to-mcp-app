@@ -8,7 +8,7 @@ beforeAll(async () => {
 });
 afterAll(() => host?.close());
 
-async function open(fixture = "outcomes") {
+async function open(fixture = "outcomes", options: { srcdoc?: boolean } = {}) {
   const opened = await openApp(
     host,
     fixture,
@@ -20,6 +20,8 @@ async function open(fixture = "outcomes") {
         return {};
       },
     },
+    undefined,
+    options,
   );
   await opened.view.getByRole("heading", { name: "Form" }).waitFor({ timeout: 10_000 });
   const click = async (name: string, outcome: string | RegExp) => {
@@ -61,10 +63,14 @@ it("rejects it as refused when the host refuses the message", async () => {
   await click("Say", /^refused: the host refused the message/);
 });
 
-it("rejects it as failed when the call cannot be posted to the host", async () => {
-  const { click } = await open();
-  await click("Save unsendable", /^failed:/);
-});
+// A srcdoc View shares its parent's origin, so the parent's postMessage throws the parent's DOMException.
+it.each([false, true])(
+  "rejects it as failed when the call cannot be posted to the host (srcdoc: %s)",
+  async (srcdoc) => {
+    const { click } = await open("outcomes", { srcdoc });
+    await click("Save unsendable", /^failed:/);
+  },
+);
 
 it("leaves the error to the component with actionErrors: false", async () => {
   const { view, click } = await open("own-errors");
