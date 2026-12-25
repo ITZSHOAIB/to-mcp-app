@@ -145,6 +145,8 @@ The server listens on `http://127.0.0.1:3000/mcp` and has no sign-in. To reach i
 | `wrapper` | no | Providers the component needs (store, query client, router, theme, i18n) |
 | `actions` | no | Callback props, see [Actions](#actions) |
 | `network` | no | Bridge `routes`, see [Network bridge](#network-bridge), and `direct` origins, see [Direct fetch](#direct-fetch) |
+| `displayModes` | no | The modes the component works in, see [Display modes](#display-modes) |
+| `actionErrors` | no | `false` to hide the View's message about a failed action, see [Failed actions](#failed-actions) |
 | `theme` | no | `false` to skip mapping host theme variables to shadcn/Tailwind variables |
 
 ### Wrapper
@@ -169,6 +171,40 @@ Use a memory router: links work inside the View, but can't navigate to other pag
 ### Theme
 
 The View follows the host's light or dark theme and fonts. Host colors, borders and radius are mapped onto shadcn's variables (`--background`, `--foreground`, `--primary`, `--muted`, `--border`, `--ring`, `--radius` and the rest), and the `dark` class is set on `<html>`, so shadcn and Tailwind components look native without changes. Variables the host doesn't send keep your own values. Set `theme: false` to keep your component's own styles.
+
+## The host
+
+A component can reach the host it runs in. `useHost()` returns the View's connected [ext-apps `App`](https://github.com/modelcontextprotocol/ext-apps), or `null` outside a View, so the component still works in your own app:
+
+```tsx
+import { useHost } from "to-mcp-app";
+
+function Docs() {
+  const host = useHost();
+  if (!host) return <a href="https://example.com/docs">Docs</a>;
+  return <button onClick={() => host.openLink({ url: "https://example.com/docs" })}>Docs</button>;
+}
+```
+
+| Call | What it does |
+|---|---|
+| `host.getHostContext()` | Theme, locale, display mode, available display modes, size limits and safe areas |
+| `host.addEventListener("hostcontextchanged", …)` | Tells you when any of those change |
+| `host.requestDisplayMode({ mode })` | Asks for `inline`, `fullscreen` or `pip`, and answers with the mode now showing |
+| `host.openLink({ url })` | Opens a link |
+| `host.downloadFile({ contents })` | Saves a file |
+
+A host may refuse or not support any of these. Listen with `addEventListener`: setting `ontoolresult` or another `on...` handler replaces the View's own, which stops your props updating.
+
+### Display modes
+
+List the modes your component works in, so the host can offer them:
+
+```ts
+displayModes: ["inline", "fullscreen"],
+```
+
+Without it, the View declares none. Ask for a mode with `host.requestDisplayMode`; the [example](examples/shadcn/src/mcp/providers.tsx) does it from its wrapper, leaving the page unchanged.
 
 ## Actions
 
@@ -210,6 +246,23 @@ orders: {
     },
   },
 },
+```
+
+### Failed actions
+
+A callback resolves when its action worked. When it did not, it rejects with an `ActionError` (exported by `to-mcp-app`) whose `reason` is:
+
+- `refused`: the host or your server answered with an error, which is the `message`.
+- `failed`: the call did not get through, so it may or may not have run.
+
+The View also shows the error above your component. A component that shows its own sets `actionErrors: false` in the app config:
+
+```tsx
+try {
+  await onAddNote(orderId, text);
+} catch (error) {
+  setMessage(error instanceof Error ? error.message : "Could not add the note.");
+}
 ```
 
 Most components fetch their own data and don't need `tool` actions: give them [bridge routes](#network-bridge) instead.
