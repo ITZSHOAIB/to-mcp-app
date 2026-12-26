@@ -1,6 +1,6 @@
 # Release checklist
 
-Run before a release, in each host: Claude web, desktop and Android, and ChatGPT (#20). The Claude iOS app follows in #50. The fake host in `test/e2e` covers the logic; this covers what only a real host decides: its sandbox, its frame sizing and what it passes on.
+Run before a release, in each host: Claude web, desktop, Android and iOS, and ChatGPT (#20, #50). The fake host in `test/e2e` covers the logic; this covers what only a real host decides: its sandbox, its frame sizing and what it passes on.
 
 ## Set up
 
@@ -12,9 +12,9 @@ Run before a release, in each host: Claude web, desktop and Android, and ChatGPT
 
    To include the external app's Items (#19), set it up once with `node scripts/external-app/setup.mjs` (needs Docker), then run with `EXTERNAL_APP_FRONTEND=<the frontend directory it printed>` set.
 
-2. Copy the URL it prints, ending in `/mcp`. Anyone with it can call the server, so stop it (Ctrl+C) when done. A new run gets a new URL.
+2. Copy the URL it prints, ending in `/mcp`. Anyone with it can call the server, so stop it (Ctrl+C) when done. A new run gets a new URL. If that address never resolves, point another tunnel at `http://127.0.0.1:3001` and run with `PUBLIC_URL=https://<its host>`.
 3. Add it to the hosts:
-   - **Claude:** Settings → Connectors → Add custom connector. Web, desktop and Android share the account's connectors.
+   - **Claude:** Settings → Connectors → Add custom connector. Web, desktop, Android and iOS share the account's connectors.
    - **ChatGPT:** chatgpt.com/plugins → + → Add custom MCP server. Use it from a chat (the Work tab) with `@`.
 
 ## Run, in each host
@@ -37,18 +37,23 @@ Run before a release, in each host: Claude web, desktop and Android, and ChatGPT
 
 Record pass, fail (with what you saw) or n/a. File each failure as an issue and link it here.
 
-| # | Claude web | Claude desktop | Claude Android | ChatGPT |
-|---|---|---|---|---|
-| 1 | pass | pass | pass | pass |
-| 2 | pass | pass | pass | pass |
-| 3 | pass | pass | pass | pass |
-| 4 | pass | pass | pass | pass |
-| 5 | pass | pass | pass | pass |
-| 6 | pass | pass | pass | pass |
-| 7 | pass | pass | pass | pass |
-| 8 | pass | pass | pass | pass |
-| 9 | pass | pass | pass | pass |
-| 10 | pass: cancelled | pass: cancelled | pass: cancelled | pass: cancelled |
-| 11 | pass | pass | pass | pass |
+| # | Claude web | Claude desktop | Claude Android | Claude iOS | ChatGPT |
+|---|---|---|---|---|---|
+| 1 | pass | pass | pass | pass | pass |
+| 2 | pass | pass | pass | pass | pass |
+| 3 | pass | pass | pass | pass | pass |
+| 4 | pass | pass | pass | pass | pass |
+| 5 | pass | pass | pass | pass | pass |
+| 6 | pass | pass | pass | pass | pass |
+| 7 | pass | pass | pass | pass | pass |
+| 8 | pass | pass | pass | pass | pass |
+| 9 | pass | pass | pass | pass | pass |
+| 10 | pass: cancelled | pass: cancelled | pass: cancelled | pass: cancelled | pass: cancelled |
+| 11 | pass | pass | pass | n/a | pass |
 
-Run on: 2026-12-23, `to-mcp-app` at e2e5d4a, with Items (#19). No failures, so no issues filed.
+Run on: 2026-12-23.
+
+- Claude web, desktop, Android and ChatGPT: `to-mcp-app` at e2e5d4a, with Items (#19).
+- Claude iOS: `to-mcp-app` at a71e582, through an ngrok tunnel, without Items (#50).
+
+No failures, so no issues filed.
