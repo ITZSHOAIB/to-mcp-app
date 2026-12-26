@@ -1,6 +1,6 @@
-// toMcpApp(): describes an app. It only returns a definition and never touches the DOM,
+// defineApp(): describes an app, whatever its framework; each framework's toMcpApp() adds its own component types
+// (ADR 0017). It only returns a definition and never touches the DOM,
 // so the build can import an app config in Node to write the manifest (ADR 0004).
-import type { ComponentType, ReactNode } from "react";
 import type { input as ZodInput, ZodObject } from "zod";
 import type { BridgeRoute } from "../bridge/bridge.contract.js";
 import { isDirectOrigin } from "../direct/direct.contract.js";
@@ -14,7 +14,7 @@ export type CallbackProps<P> = {
 }[keyof P] &
   string;
 
-export type AppConfig<P, D, A extends string = string, I extends ZodObject = ZodObject> = {
+export type AppConfig<P, D, A extends string = string, I extends ZodObject = ZodObject, Wrapper = unknown> = {
   /** App name in snake_case. Also the open tool's name. */
   name: string;
   /** Tells the model when to open this View. */
@@ -32,7 +32,7 @@ export type AppConfig<P, D, A extends string = string, I extends ZodObject = Zod
   /** Callback props of the component, each wired to an app-only tool or the conversation. Not part of `props`. */
   actions?: { [Prop in A]: ToolAction | ConversationAction };
   /** Providers the component needs (store, query client, memory router). Wraps it inside the View. */
-  wrapper?: ComponentType<{ children: ReactNode }>;
+  wrapper?: Wrapper;
   network?: {
     /**
      * The component's own `fetch` and XHR calls to these routes reach the server's `forward` hook. A same-origin
@@ -99,13 +99,13 @@ export function isToolAction(action: unknown): action is ToolAction {
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: the defaults let any app's definition stand in for "some app".
-export type AppDefinition<P = any, D = any, Input = Record<string, unknown>> = {
+export type AppDefinition<P = any, D = any, Input = Record<string, unknown>, Component = unknown, Wrapper = unknown> = {
   readonly [APP]: true;
   /** Type only: what the open tool's arguments look like, so a server can type its `open` handler. */
   readonly [INPUT]?: Input;
-  readonly component: ComponentType<P>;
+  readonly component: Component;
   // biome-ignore lint/suspicious/noExplicitAny: any set of action names.
-  readonly config: AppConfig<P, D, any>;
+  readonly config: AppConfig<P, D, any, ZodObject, Wrapper>;
 };
 
 declare const INPUT: unique symbol;
@@ -117,12 +117,10 @@ const ACTION_PROP = /^[A-Za-z_][A-Za-z0-9_]*$/;
 // biome-ignore lint/suspicious/noExplicitAny: any app definition.
 export type OpenArgs<App extends AppDefinition<any, any, any>> = NonNullable<App[typeof INPUT]>;
 
-export function toMcpApp<
-  P extends object,
-  D = unknown,
-  A extends CallbackProps<P> = never,
-  I extends ZodObject = ZodObject,
->(component: ComponentType<P>, config: AppConfig<P, D, A, I>): AppDefinition<P, D, ZodInput<I>> {
+export function defineApp<P, D, A extends string, I extends ZodObject, Component, Wrapper>(
+  component: Component,
+  config: AppConfig<P, D, A, I, Wrapper>,
+): AppDefinition<P, D, ZodInput<I>, Component, Wrapper> {
   if (!APP_NAME.test(config.name)) {
     throw new Error(`to-mcp-app: app name "${config.name}" must be snake_case, like "order_list".`);
   }
