@@ -41,9 +41,19 @@ module.exports = {
       from: { path: "^src/(server|vite)\\.ts$" },
       to: { path: "\\.client\\.tsx?$" },
     },
+    {
+      name: "react-stays-in-the-react-layer",
+      severity: "error",
+      comment:
+        "Only the React layer (app.client.tsx, define.client.ts and host.client.ts in src/app/) imports React or the SDK's React hooks, types included. Put logic in framework-free code, such as view.client.ts, so every framework shares it (ADR 0017).",
+      from: { path: "^src/", pathNot: "^src/app/(app|define|host)\\.client\\.tsx?$" },
+      to: { path: "(^|/)(react|react-dom)(/|$)" },
+    },
   ],
   options: {
     doNotFollow: { path: "node_modules" },
+    // Type-only imports count too: a type from React reaches a user's type check.
+    tsPreCompilationDeps: true,
     tsConfig: { fileName: "tsconfig.json" },
     exclude: { path: "\\.test\\.tsx?$" },
   },

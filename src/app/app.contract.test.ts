@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { isAppDefinition, isToolAction, toMcpApp } from "./app.contract.js";
+import { isAppDefinition, isToolAction } from "./app.contract.js";
+import { toMcpApp } from "./define.client.js";
 
 const Note = (_: { onAdd: (text: string) => void }) => null;
 const NotesList = (_: { notes: string[]; onAdd: (text: string) => void }) => null;
