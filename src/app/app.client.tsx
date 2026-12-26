@@ -6,7 +6,8 @@ import { createRoot } from "react-dom/client";
 import type { Bridge } from "../bridge/bridge.client.js";
 import { actionToolName } from "../manifest/manifest.contract.js";
 import { useHostTheme } from "../theme/theme.client.js";
-import { type AppDefinition, isToolAction } from "./app.contract.js";
+import { ActionError, type AppDefinition, isToolAction } from "./app.contract.js";
+import { HostContext } from "./host.client.js";
 
 /** `bridge` comes from the entry of an app with routes, installed there before the app's modules loaded. */
 export function mountApp(app: AppDefinition, bridge?: Bridge) {
@@ -20,7 +21,7 @@ function View({ app: { component: Component, config }, bridge }: { app: AppDefin
   const [actionError, setActionError] = useState<string | null>(null);
   const { app: host, error } = useApp({
     appInfo: { name: config.name, version: "0.0.0" },
-    capabilities: {},
+    capabilities: config.displayModes ? { availableDisplayModes: config.displayModes } : {},
     onAppCreated: (created) => {
       created.ontoolresult = (result) => {
         try {
@@ -38,7 +39,8 @@ function View({ app: { component: Component, config }, bridge }: { app: AppDefin
   }, [host, bridge]);
 
   // Each action replaces its callback prop. A tool action's result data is merged into the props;
-  // a conversation action sends its context first and waits for the host, then its message.
+  // a conversation action sends its context first and waits for the host, then its message. The callback
+  // rejects when its action did not work.
   const callbacks = useMemo(() => {
     const run =
       (prop: string, act: (...callbackArgs: unknown[]) => Promise<void>) =>
@@ -47,7 +49,9 @@ function View({ app: { component: Component, config }, bridge }: { app: AppDefin
           await act(...callbackArgs);
           setActionError(null);
         } catch (thrown) {
-          setActionError(`The ${prop} action failed: ${(thrown as Error).message ?? String(thrown)}`);
+          const failure = actionFailure(thrown);
+          setActionError(`The ${prop} action failed: ${failure.message}`);
+          throw failure;
         }
       };
     const entries = Object.entries(config.actions ?? {}).map(([prop, action]) => {
@@ -59,7 +63,7 @@ function View({ app: { component: Component, config }, bridge }: { app: AppDefin
             if (context !== undefined) await host?.updateModelContext({ content: [{ type: "text", text: context }] });
             if (message === undefined) return;
             const result = await host?.sendMessage({ role: "user", content: [{ type: "text", text: message }] });
-            if (result?.isError) throw new Error("the host refused the message");
+            if (result?.isError) throw new ActionError("the host refused the message", "refused");
           }),
         ] as const;
       }
@@ -68,7 +72,9 @@ function View({ app: { component: Component, config }, bridge }: { app: AppDefin
         prop,
         run(prop, async (...callbackArgs) => {
           const result = await host?.callServerTool({ name: tool, arguments: action.args(...callbackArgs) });
-          if (result?.isError) throw new Error(textOf(result.content) || "the server refused the call");
+          if (result?.isError) {
+            throw new ActionError(textOf(result.content) || "the server refused the call", "refused");
+          }
           setProps((current) => ({ ...current, ...(result?.structuredContent as object | undefined) }));
         }),
       ] as const;
@@ -88,11 +94,30 @@ function View({ app: { component: Component, config }, bridge }: { app: AppDefin
   const Wrapper = config.wrapper ?? Fragment;
   return (
     <>
-      {actionError && <p role="alert">{actionError}</p>}
-      <Wrapper>
-        <Component {...props} {...callbacks} />
-      </Wrapper>
+      {actionError && config.actionErrors !== false && <p role="alert">{actionError}</p>}
+      <HostContext.Provider value={host}>
+        <Wrapper>
+          <Component {...props} {...callbacks} />
+        </Wrapper>
+      </HostContext.Provider>
     </>
+  );
+}
+
+/**
+ * A JSON-RPC error answer has a numeric code; a timeout or a lost connection does not. A `DOMException` has one too,
+ * but it comes from this side: a message that could not be posted. It may belong to the parent frame's realm, where
+ * `instanceof` misses it.
+ */
+function actionFailure(thrown: unknown): ActionError {
+  if (thrown instanceof ActionError) return thrown;
+  const { message, code } = (thrown ?? {}) as { message?: string; code?: unknown };
+  return new ActionError(
+    message ?? String(thrown),
+    typeof code === "number" && Object.prototype.toString.call(thrown) !== "[object DOMException]"
+      ? "refused"
+      : "failed",
+    { cause: thrown },
   );
 }
 

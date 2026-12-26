@@ -5,6 +5,9 @@ import type { input as ZodInput, ZodObject } from "zod";
 import type { BridgeRoute } from "../bridge/bridge.contract.js";
 import { isDirectOrigin } from "../direct/direct.contract.js";
 
+export type DisplayMode = (typeof DISPLAY_MODES)[number];
+const DISPLAY_MODES = ["inline", "fullscreen", "pip"] as const;
+
 /** The names of the props that are callbacks. */
 export type CallbackProps<P> = {
   [K in keyof P]-?: NonNullable<P[K]> extends (...args: never[]) => unknown ? K : never;
@@ -42,6 +45,16 @@ export type AppConfig<P, D, A extends string = string, I extends ZodObject = Zod
      */
     direct?: string[];
   };
+  /**
+   * The display modes the component works in, declared to the host. A host may offer `fullscreen` or `pip` only to an
+   * app that lists them. The component asks for one with `useHost()?.requestDisplayMode({ mode })`.
+   */
+  displayModes?: DisplayMode[];
+  /**
+   * `false` hides the View's own message about a failed action, for a component that shows its own: an action's
+   * callback rejects with an `ActionError` when it did not work.
+   */
+  actionErrors?: false;
   /** `false` keeps the component's own styles: no host theme, shadcn variables or host fonts. */
   theme?: false;
 };
@@ -65,6 +78,21 @@ export type ToolAction = {
 export type ConversationAction = (...callbackArgs: any[]) => ConversationUpdate;
 
 export type ConversationUpdate = { context: string; message?: string } | { context?: string; message: string };
+
+/**
+ * What an action's callback rejects with. `refused`: the host or the server answered with an error, which is the
+ * message. `failed`: no answer came back, or the call could not be made; it may have run.
+ */
+export class ActionError extends Error {
+  override readonly name = "ActionError";
+  constructor(
+    message: string,
+    readonly reason: "refused" | "failed",
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
+}
 
 export function isToolAction(action: unknown): action is ToolAction {
   return typeof action === "object" && action !== null && "tool" in action;
@@ -112,6 +140,12 @@ export function toMcpApp<
         `to-mcp-app: action "${prop}" of app "${config.name}" must be a plain prop name; it becomes part of a tool name.`,
       );
     }
+  }
+  const modes: unknown = config.displayModes;
+  if (modes !== undefined && !(Array.isArray(modes) && modes.length && modes.every((m) => DISPLAY_MODES.includes(m)))) {
+    throw new Error(
+      `to-mcp-app: displayModes of app "${config.name}" is ${JSON.stringify(modes)}; list one or more of ${DISPLAY_MODES.join(", ")}.`,
+    );
   }
   for (const origin of config.network?.direct ?? []) {
     if (!isDirectOrigin(origin)) {

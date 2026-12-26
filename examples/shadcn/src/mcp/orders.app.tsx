@@ -7,6 +7,9 @@ export default toMcpApp(OrdersPage, {
   description: "Show the user's orders. They can open one, refund it and ask about it.",
   props: (data: { title: string }) => ({ title: data.title }),
   wrapper: Providers,
+  displayModes: ["inline", "fullscreen"],
+  // The page shows its own message when asking fails.
+  actionErrors: false,
   actions: {
     // The context says what the View shows now: the model last heard from the open tool.
     onAsk: ({ id, item, total, status }: Order) => ({

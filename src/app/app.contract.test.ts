@@ -22,6 +22,11 @@ describe("toMcpApp", () => {
     expect(() => toMcpApp(Greeting, { name, description: "x", props: () => ({ name: "" }) })).toThrow(/snake_case/);
   });
 
+  it.each([[[]], [["inline", "window"]], ["fullscreen"]])("rejects the display modes %j", (displayModes) => {
+    const config = { name: "greeting", description: "x", props: () => ({ name: "" }), displayModes };
+    expect(() => toMcpApp(Greeting, config as never)).toThrow(/displayModes/);
+  });
+
   it("requires a description, because it tells the model when to open the View", () => {
     expect(() => toMcpApp(Greeting, { name: "greeting", description: " ", props: () => ({ name: "" }) })).toThrow(
       /description/,

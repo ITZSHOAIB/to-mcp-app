@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useMoney } from "@/lib/currency";
 
 export type Order = { id: string; item: string; total: number; status: "paid" | "refunded" };
-type Props = { title: string; onAsk: (order: Order) => void };
+type Props = { title: string; onAsk: (order: Order) => void | Promise<void> };
 
 const focus = (element: HTMLElement | null) => element?.focus();
 
@@ -154,8 +154,17 @@ function Summary({ order, stale, onAsk }: { order: Order; stale: boolean } & Pic
     // The refund may have gone through with only its answer lost: stay pending until the order is read again.
     onError: () => queries.invalidateQueries({ queryKey: ["orders"] }),
   });
+  const [askFailed, setAskFailed] = useState(false);
+  const askAbout = async () => {
+    setAskFailed(false);
+    try {
+      await onAsk(order);
+    } catch {
+      setAskFailed(true);
+    }
+  };
   const ask = (
-    <Button onClick={() => onAsk(order)} className="flex-1">
+    <Button onClick={askAbout} className="flex-1">
       Ask about this order
     </Button>
   );
@@ -179,6 +188,11 @@ function Summary({ order, stale, onAsk }: { order: Order; stale: boolean } & Pic
       {refund.isError && order.status !== "refunded" && (
         <p role="alert" className="text-sm text-destructive">
           Could not confirm the refund. Check the order's status before trying again.
+        </p>
+      )}
+      {askFailed && (
+        <p role="alert" className="text-sm text-destructive">
+          Could not ask about this order. Try again.
         </p>
       )}
       {order.status === "refunded" ? (
