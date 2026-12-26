@@ -10,6 +10,14 @@ v1 is done when this sentence is true and shown:
 
 Every slice names the part of this sentence it moves forward. Work that moves none of it waits until after v1.
 
+## The Svelte demo
+
+Svelte 5 is the second framework, added after v1 ([ADR 0017](adr/0017-svelte-5-through-a-framework-free-core.md), [epic #57](https://github.com/pairbuilt/to-mcp-app/issues/57)). It is done when this sentence is true and shown, and every React test still passes:
+
+> A developer takes an unmodified component from a real SvelteKit + shadcn-svelte app, adds one config file and a build step, and it runs as an MCP App in Claude and ChatGPT with working actions and its own data fetching.
+
+Its slices name the part of this sentence they move forward. Nothing for Svelte is released yet; the rest of this document describes v1.
+
 ## User
 
 A team with an existing React app or design system that wants a few of its real components inside AI hosts, served by its own MCP server. Authors starting from scratch benefit too, but they are not who v1 optimises for.
@@ -38,7 +46,7 @@ MCP Apps let a server show interactive UI in Claude, ChatGPT and other hosts. Ex
 
 ## Non-goals
 
-- Frameworks other than React ([ADR 0002](adr/0002-react-only.md)).
+- Frameworks other than React and Svelte 5 ([ADR 0017](adr/0017-svelte-5-through-a-framework-free-core.md)).
 - A pattern-hook toolkit or dev framework; Skybridge and the ext-apps SDK cover it.
 - Model-side selection or composition of components.
 - Transpiling or editing components.
@@ -88,6 +96,8 @@ Sources, measurements and the full threat model: [docs/research/bridge-auth-secu
 |---|---|
 | Hosts at release | Claude (web, desktop, mobile), ChatGPT |
 | React | 18.3+, 19 |
+| Svelte | 5 (planned) |
+| SvelteKit | 2 and 3 (planned) |
 | Node | 22+ |
 | Vite | 6+ |
 | MCP server SDK | v2 only ([ADR 0011](adr/0011-mcp-sdk-v2-only.md)) |
