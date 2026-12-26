@@ -18,12 +18,21 @@ export function mountApp(app: AppDefinition, bridge?: Bridge) {
 function View({ app: { component: Component, config }, bridge }: { app: AppDefinition; bridge?: Bridge }) {
   const [props, setProps] = useState<object | null>(null);
   const [propsError, setPropsError] = useState<string | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const { app: host, error } = useApp({
     appInfo: { name: config.name, version: "0.0.0" },
     capabilities: config.displayModes ? { availableDisplayModes: config.displayModes } : {},
     onAppCreated: (created) => {
       created.ontoolresult = (result) => {
+        // A refused or failed open tool, as when it asks for sign-in: its text is the only thing to show.
+        if (result.isError) {
+          setProps(null);
+          setPropsError(null);
+          setOpenError(textOf(result.content) || `The ${config.name} tool failed.`);
+          return;
+        }
+        setOpenError(null);
         try {
           setProps(config.props(result.structuredContent ?? {}));
           setPropsError(null);
@@ -83,6 +92,7 @@ function View({ app: { component: Component, config }, bridge }: { app: AppDefin
   }, [config, host]);
 
   if (error) return <p role="alert">Could not connect to the host: {error.message}</p>;
+  if (openError) return <p role="alert">{openError}</p>;
   if (propsError) {
     return (
       <p role="alert">

@@ -49,6 +49,7 @@ export type BridgeResponse = {
 export type BridgeErrorCode =
   | "route_denied"
   | "not_allowed"
+  | "auth_required"
   | "forward_failed"
   | "request_too_large"
   | "response_too_large"

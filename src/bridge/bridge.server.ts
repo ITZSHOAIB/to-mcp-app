@@ -3,6 +3,7 @@
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { AuthInfo, CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { AuthRequired, type SecurityScheme, signInResult } from "../sign-in/sign-in.server.js";
 import {
   type BridgeErrorCode,
   type BridgeResponse,
@@ -82,7 +83,7 @@ const BridgeResult = z.object({
 });
 
 type Seen = { routeId?: string; userId?: string };
-type Failure = { code: BridgeErrorCode; why: string };
+type Failure = { code: BridgeErrorCode; why: string; signIn?: AuthRequired };
 
 export function registerBridge(
   server: McpServer,
@@ -95,6 +96,7 @@ export function registerBridge(
     allow,
     limits,
     log,
+    securitySchemes,
   }: {
     app: string;
     routes: BridgeRoute[];
@@ -104,6 +106,7 @@ export function registerBridge(
     allow?: Allow;
     limits: Limits;
     log: (call: FinishedCall) => void;
+    securitySchemes?: SecurityScheme[];
   },
 ) {
   const compiled = compileRoutes(app, routes);
@@ -119,7 +122,7 @@ export function registerBridge(
       annotations: writes.length
         ? { readOnlyHint: false, destructiveHint: writes.some((route) => route.method !== "POST") }
         : { readOnlyHint: true },
-      _meta: { ui: { resourceUri: uri, visibility: ["app"] } },
+      _meta: { ui: { resourceUri: uri, visibility: ["app"] }, ...(securitySchemes ? { securitySchemes } : {}) },
     },
     async (args: z.infer<typeof BridgeArgs>, ctx): Promise<CallToolResult> => {
       const started = performance.now();
@@ -131,7 +134,10 @@ export function registerBridge(
         status: "code" in outcome ? outcome.code : outcome.status,
         latencyMs: Math.round(performance.now() - started),
       });
-      if ("code" in outcome) return failure(outcome.code, outcome.why);
+      if ("code" in outcome) {
+        const text = `${outcome.code}: ${outcome.why}`;
+        return outcome.signIn ? signInResult(outcome.signIn, text) : failure(text);
+      }
       return {
         content: [{ type: "text", text: `HTTP ${outcome.status} ${seen.routeId}` }],
         structuredContent: outcome,
@@ -231,12 +237,14 @@ export function registerBridge(
           body: encodeBody(data),
         };
       });
-    } catch {
+    } catch (error) {
       // Whichever came first: the time limit, or the caller giving up.
       if (deadline.aborted && signal.reason === deadline.reason) {
         return { code: "timeout", why: `${call} took over ${limits.timeoutMs} ms` };
       }
-      return cancelled.aborted ? { code: "cancelled", why: `${call} was cancelled` } : failed;
+      if (cancelled.aborted) return { code: "cancelled", why: `${call} was cancelled` };
+      // Its description is written for the user, unlike any other error a hook throws.
+      return error instanceof AuthRequired ? { code: "auth_required", why: error.message, signIn: error } : failed;
     }
   }
 }
@@ -248,6 +256,7 @@ export async function resolveUser(getUserId: GetUserId | undefined, authInfo: Au
   try {
     userId = await getUserId(authInfo);
   } catch (error) {
+    if (error instanceof AuthRequired) throw error;
     // The hook's own message may name tokens or identity providers.
     throw new Error("to-mcp-app: getUserId failed; refusing the call.", { cause: error });
   }
@@ -268,7 +277,4 @@ function mergeHeaders(base: [string, string][], extra: HeadersInit | undefined) 
 const allowed = (headers: [string, string][], names: ReadonlySet<string>): [string, string][] =>
   headers.flatMap(([name, value]) => (names.has(name.toLowerCase()) ? [[name.toLowerCase(), value]] : []));
 
-const failure = (code: BridgeErrorCode, why: string): CallToolResult => ({
-  isError: true,
-  content: [{ type: "text", text: `${code}: ${why}` }],
-});
+const failure = (text: string): CallToolResult => ({ isError: true, content: [{ type: "text", text }] });

@@ -78,3 +78,7 @@ _Avoid_: passthrough
 **Sandbox origin**:
 The origin a host gives a View. Claude and ChatGPT derive it from the server's exact URL, so an upstream reached by direct fetch can allow exactly that origin.
 _Avoid_: widget origin, iframe origin, View domain
+
+**Sign-in**:
+The host getting the user's permission, with OAuth, to call the server's tools as them. The server runs it; the library stores nothing.
+_Avoid_: login, account linking (except for ChatGPT's screen)

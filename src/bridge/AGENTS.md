@@ -21,6 +21,7 @@ A change that weakens one needs a superseding ADR first. Each gets a named test 
 - `bridge.contract.ts`: the wire format and both header allowlists, shared so the View and the server cannot drift.
 - `routes.server.ts`: reject-first matching (ADR 0009). Matching happens only on the server, never in the View.
 - `bridge.server.ts`: the tool, its hints, `getUserId`, `allow`, `forward` and `ctx.send`. `allow` runs on bridged calls only, and without a `getUserId` hook `ctx.userId` is `undefined` (both documented in the README). Upstream HTTP errors are results, bridge failures are errors (ADR 0010).
+- An `AuthRequired` (ADR 0016) from `getUserId`, `allow` or `forward` fails the call with `auth_required` and the challenge. Its description reaches the model and the View, so it is the one hook message that does.
 - `limits.server.ts`: the body caps and the time budget of one call. Both are checked on the server only.
 - `log.server.ts`: the log entry, built field by field, and the user id hash.
 - `upstream.server.ts`: `upstream()` and the guarded `ctx.fetch`. The token guard looks for the token as sent (URL, header values, readable bodies), not in an encoding of it such as base64.

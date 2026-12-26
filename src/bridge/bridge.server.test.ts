@@ -9,6 +9,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { type AuthInfo, InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type AppHandlers, type RegisterAppsOptions, registerApps } from "../app/app.server.js";
+import { AuthRequired } from "../sign-in/sign-in.server.js";
 import type { BridgeRoute } from "./bridge.contract.js";
 import { upstream as upstreamUrl } from "./upstream.server.js";
 
@@ -999,5 +1000,52 @@ describe("cancellation", () => {
     await expect(result).rejects.toThrow();
     await expect.poll(() => entries.map((entry) => entry.status)).toEqual(["cancelled"]);
     expect(signal.aborted).toBe(true);
+  });
+});
+
+describe("sign-in", () => {
+  const resourceMetadata = "https://mcp.example.com/.well-known/oauth-protected-resource";
+  const needSignIn = () => {
+    throw new AuthRequired({ resourceMetadata, description: "Sign in to see your orders." });
+  };
+
+  it.each(["getUserId", "allow"] as const)("answers AuthRequired from %s with a challenge", async (hook) => {
+    const forward = vi.fn(send);
+    const client = await connect(forward, { [hook]: needSignIn });
+    const result = await call(client, {});
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([{ type: "text", text: "auth_required: Sign in to see your orders." }]);
+    expect(result._meta?.["mcp/www_authenticate"]).toEqual([expect.stringContaining(resourceMetadata)]);
+    expect(forward).not.toHaveBeenCalled();
+  });
+
+  it("answers AuthRequired from forward with a challenge, and logs it as auth_required", async () => {
+    const onLog = vi.fn();
+    const client = await connect(needSignIn, { onLog });
+    const result = await call(client, {});
+    expect(result._meta?.["mcp/www_authenticate"]).toBeDefined();
+    expect(onLog.mock.calls[0]?.[0]).toMatchObject({ status: "auth_required", routeId: "GET /api/orders/:id" });
+  });
+
+  it("challenges no request that matches no route", async () => {
+    const getUserId = vi.fn(needSignIn);
+    const client = await connect(send, { getUserId });
+    const result = await call(client, { path: "/api/admin" });
+    expect(result._meta?.["mcp/www_authenticate"]).toBeUndefined();
+    expect(getUserId).not.toHaveBeenCalled();
+  });
+
+  it("declares the bridge tool's securitySchemes", async () => {
+    const server = new McpServer({ name: "test", version: "0.0.0" });
+    registerApps(server, {
+      dir,
+      apps: { orders: { open, forward: send, securitySchemes: { bridge: [{ type: "oauth2" }] } } },
+    });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    const client = new Client({ name: "test-client", version: "0.0.0" });
+    await client.connect(clientTransport);
+    const { tools } = await client.listTools();
+    expect(tools.find((tool) => tool.name === "orders__fetch")?._meta?.securitySchemes).toEqual([{ type: "oauth2" }]);
   });
 });

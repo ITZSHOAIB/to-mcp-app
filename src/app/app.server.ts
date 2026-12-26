@@ -5,12 +5,19 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
-import { type AuthInfo, type CallToolResult, fromJsonSchema, type McpServer } from "@modelcontextprotocol/server";
+import {
+  type AuthInfo,
+  type CallToolResult,
+  fromJsonSchema,
+  type McpServer,
+  type ServerContext,
+} from "@modelcontextprotocol/server";
 import { type Allow, type Forward, type GetUserId, registerBridge, resolveUser } from "../bridge/bridge.server.js";
 import { type Limits, resolveLimits } from "../bridge/limits.server.js";
 import { bridgeLog, type OnLog } from "../bridge/log.server.js";
 import { checkServerUrl, printOrigins, sandboxOrigins } from "../direct/direct.server.js";
 import { MANIFEST_FILE, type Manifest, parseManifest } from "../manifest/manifest.contract.js";
+import { AuthRequired, type SecurityScheme, signInResult } from "../sign-in/sign-in.server.js";
 
 export type OpenContext = {
   /** From the `getUserId` hook; `undefined` only when `registerApps` has none. */
@@ -28,6 +35,15 @@ export type AppHandlers<Args extends Record<string, unknown> = Record<string, un
   actions?: Record<string, ActionHandler>;
   /** Makes the real API call for each request of the component that matches one of the app's routes. */
   forward?: Forward;
+  /**
+   * How each of the app's tools may be called, declared to the host: the open tool, each action by prop name, and
+   * the bridge tool. It enforces nothing: check the token in the handlers, and throw `AuthRequired` to ask for one.
+   */
+  securitySchemes?: {
+    open?: SecurityScheme[];
+    actions?: Record<string, SecurityScheme[]>;
+    bridge?: SecurityScheme[];
+  };
 };
 
 export type ActionHandler = (args: Record<string, unknown>, ctx: ActionContext) => Promise<ActionResult> | ActionResult;
@@ -102,6 +118,7 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
       }
     }
   }
+  for (const app of manifest.apps) checkSchemes(app, options.apps[app.name]?.securitySchemes);
   for (const name of Object.keys(options.apps)) {
     if (!names.has(name)) {
       throw new Error(
@@ -129,15 +146,16 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
       contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: await readFile(file, "utf8"), _meta: { ui } }],
     }));
 
+    const schemes = handlers.securitySchemes;
     registerAppTool(
       server,
       app.name,
       {
         description: app.description,
         inputSchema: fromJsonSchema<Record<string, unknown>>(app.inputSchema as never),
-        _meta: { ui: { resourceUri: uri } },
+        _meta: { ui: { resourceUri: uri }, ...declare(schemes?.open) },
       },
-      async (args: Record<string, unknown>, ctx): Promise<CallToolResult> => {
+      signingIn(async (args, ctx) => {
         const result = await handlers.open(known(args, app.inputSchema), {
           userId: await resolveUser(options.getUserId, ctx.http?.authInfo),
           authInfo: ctx.http?.authInfo,
@@ -149,7 +167,7 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
           content: [{ type: "text", text: result.text }],
           ...(result.data === undefined ? {} : { structuredContent: result.data }),
         };
-      },
+      }),
     );
 
     for (const { prop, tool, inputSchema } of app.actions) {
@@ -160,9 +178,9 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
         {
           description: `The ${prop} action of the ${app.name} View.`,
           inputSchema: fromJsonSchema<Record<string, unknown>>(inputSchema as never),
-          _meta: { ui: { resourceUri: uri, visibility: ["app"] } },
+          _meta: { ui: { resourceUri: uri, visibility: ["app"] }, ...declare(schemes?.actions?.[prop]) },
         },
-        async (args: Record<string, unknown>, ctx): Promise<CallToolResult> => {
+        signingIn(async (args, ctx) => {
           const result = await run(known(args, inputSchema), {
             userId: await resolveUser(options.getUserId, ctx.http?.authInfo),
             authInfo: ctx.http?.authInfo,
@@ -171,7 +189,7 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
             content: [{ type: "text", text: `${tool} done.` }],
             ...(result?.data === undefined ? {} : { structuredContent: result.data }),
           };
-        },
+        }),
       );
     }
 
@@ -185,7 +203,34 @@ export function registerApps(server: McpServer, options: RegisterAppsOptions) {
         allow: options.allow,
         limits,
         log,
+        securitySchemes: schemes?.bridge,
       });
+  }
+}
+
+const declare = (securitySchemes: SecurityScheme[] | undefined) => (securitySchemes ? { securitySchemes } : {});
+
+/** A handler that throws `AuthRequired` answers with the sign-in challenge; anything else it throws is the SDK's. */
+function signingIn(run: (args: Record<string, unknown>, ctx: ServerContext) => Promise<CallToolResult>) {
+  return async (args: Record<string, unknown>, ctx: ServerContext): Promise<CallToolResult> => {
+    try {
+      return await run(args, ctx);
+    } catch (error) {
+      if (error instanceof AuthRequired) return signInResult(error);
+      throw error;
+    }
+  };
+}
+
+function checkSchemes(app: Manifest["apps"][number], schemes: AppHandlers["securitySchemes"]) {
+  const of = `to-mcp-app: securitySchemes of app "${app.name}"`;
+  for (const prop of Object.keys(schemes?.actions ?? {})) {
+    if (!app.actions.some((action) => action.prop === prop)) throw new Error(`${of} name no action "${prop}".`);
+  }
+  if (schemes?.bridge && !app.routes.length) throw new Error(`${of} set the bridge tool, but the app has no routes.`);
+  const lists = [schemes?.open, schemes?.bridge, ...Object.values(schemes?.actions ?? {})];
+  if (lists.some((list) => list?.length === 0)) {
+    throw new Error(`${of} have an empty list; leave it out, or say { type: "noauth" }.`);
   }
 }
 
